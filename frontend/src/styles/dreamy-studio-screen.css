@@ -351,18 +351,27 @@
 
 .dreamy-studio-choice-list {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-direction: row;
+  gap: 12px;
+  margin: 0 -4px;
+  overflow-x: auto;
+  padding: 0 4px 8px;
+  scroll-padding: 4px;
+  scroll-snap-type: x proximity;
 }
 
 .dreamy-studio-choice {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  width: 100%;
+  position: relative;
+  display: flex;
+  flex: 0 0 156px;
+  min-height: 154px;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+  scroll-snap-align: start;
+  width: 156px;
   text-align: left;
-  padding: 9px 11px 9px 9px;
+  padding: 10px;
   border-radius: 13px;
   background: var(--pg-surface);
   border: 1px solid var(--pg-line);
@@ -381,8 +390,8 @@
 }
 
 .dreamy-studio-choice-thumb {
-  width: 48px;
-  height: 48px;
+  width: 100%;
+  height: 76px;
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--pg-line);
@@ -404,34 +413,42 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: #fff;
-  font-size: 14px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 17px;
   font-weight: 700;
 }
 
 .dreamy-studio-choice-desc {
   display: block;
   min-width: 0;
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--pg-ink-3);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 11px;
+  line-height: 15px;
   font-weight: 500;
 }
 
 .dreamy-studio-pickside {
+  position: absolute;
+  right: 9px;
+  top: 9px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 7px;
+  gap: 34px;
 }
 
 .dreamy-studio-cost-mini {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  padding: 4px 7px;
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.62);
   color: var(--pg-energy);
   font-size: 11px;
   line-height: 14px;
@@ -440,8 +457,8 @@
 }
 
 .dreamy-studio-radio {
-  width: 19px;
-  height: 19px;
+  width: 22px;
+  height: 22px;
   border-radius: 9999px;
   border: 1.5px solid var(--pg-line-3);
   color: #fff;
@@ -738,6 +755,15 @@
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
+.dreamy-studio-player.is-playing {
+  border-color: rgba(236, 43, 101, 0.55);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(236, 43, 101, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.dreamy-studio-player.is-expanded {
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
 .dreamy-studio-player-media {
   position: absolute;
   inset: 0;
@@ -751,7 +777,21 @@
 .dreamy-studio-player-media img {
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  transition: transform 160ms ease, object-fit 160ms ease, opacity 160ms ease;
+}
+
+.dreamy-studio-player[data-fit-mode="fill"] .dreamy-studio-player-media img {
   object-fit: cover;
+}
+
+.dreamy-studio-player[data-fit-mode="original"] .dreamy-studio-player-media img {
+  object-fit: contain;
+  transform: scale(0.88);
+}
+
+.dreamy-studio-player[data-muted="true"] .dreamy-studio-player-media img {
+  opacity: 0.78;
 }
 
 .dreamy-studio-player-media::after {
@@ -790,6 +830,10 @@
   border-radius: 9999px;
   background: var(--pg-blush);
   box-shadow: 0 0 8px var(--pg-blush);
+}
+
+.dreamy-studio-player.is-playing .dreamy-studio-live-dot {
+  animation: dreamyPulse 850ms ease-in-out infinite alternate;
 }
 
 .dreamy-studio-scene-cap {
@@ -862,6 +906,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: background 150ms, transform 150ms;
+}
+
+.dreamy-studio-play:hover,
+.dreamy-studio-control-icon:hover,
+.dreamy-studio-fit:hover,
+.dreamy-studio-tool-button:hover,
+.dreamy-studio-zoom button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.dreamy-studio-player.is-playing .dreamy-studio-play,
+.dreamy-studio-control-icon.is-active {
+  background: var(--pg-blush);
+  color: #fff;
 }
 
 .dreamy-studio-time {
@@ -893,6 +952,7 @@
   width: 64%;
   border-radius: 9999px;
   background: var(--pg-blush);
+  transition: width 180ms linear;
 }
 
 .dreamy-studio-scrub-knob {
@@ -905,6 +965,7 @@
   border-radius: 9999px;
   background: #fff;
   box-shadow: 0 0 10px rgba(236, 43, 101, 0.7);
+  transition: left 180ms linear;
 }
 
 .dreamy-studio-control-icon,
@@ -919,6 +980,7 @@
   width: 32px;
   height: 32px;
   border-radius: 9px;
+  transition: background 150ms, color 150ms;
 }
 
 .dreamy-studio-fit {
@@ -929,6 +991,8 @@
   background: rgba(255, 255, 255, 0.1);
   font-size: 12px;
   font-weight: 600;
+  min-width: 82px;
+  transition: background 150ms;
 }
 
 .dreamy-studio-timeline {
@@ -975,6 +1039,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: background 150ms, color 150ms;
 }
 
 .dreamy-studio-zoom {
@@ -994,6 +1059,7 @@
   border-radius: 9999px;
   background: var(--pg-line-2);
   position: relative;
+  overflow: hidden;
 }
 
 .dreamy-studio-zoom-bar::after {
@@ -1051,7 +1117,7 @@
   position: relative;
   flex: 1;
   height: 68px;
-  min-width: 86px;
+  min-width: calc(86px * var(--timeline-zoom, 1));
   overflow: hidden;
   border-radius: 10px;
   border: 1px solid var(--pg-line);
@@ -1059,6 +1125,18 @@
     radial-gradient(60% 90% at 30% 60%, rgba(236, 43, 101, 0.5), transparent 60%),
     #170a14;
   transition: border-color 150ms, transform 150ms, box-shadow 150ms;
+}
+
+@keyframes dreamyPulse {
+  from {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+
+  to {
+    transform: scale(1.45);
+    opacity: 1;
+  }
 }
 
 .dreamy-studio-clip:hover {
@@ -1386,6 +1464,12 @@
   to {
     opacity: 1;
     transform: translateX(0);
+  }
+}
+
+@media (max-width: 1320px) {
+  .dreamy-studio-total {
+    display: none;
   }
 }
 

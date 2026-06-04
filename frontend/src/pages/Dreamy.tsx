@@ -1,7 +1,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ChangeEvent,
+  CSSProperties,
   DragEvent as ReactDragEvent,
+  KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
   WheelEvent as ReactWheelEvent,
@@ -38,6 +40,7 @@ import {
   Sparkles,
   Trash2,
   Volume2,
+  VolumeX,
   Wand2,
   X,
   Zap,
@@ -3152,6 +3155,12 @@ function DreamyPreviewTimelinePanels({
   submitting: boolean;
 }) {
   const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [fitMode, setFitMode] = useState<'Fit' | 'Fill' | 'Original'>('Fit');
+  const [expanded, setExpanded] = useState(false);
+  const [playheadSeconds, setPlayheadSeconds] = useState(3.21);
+  const [zoomLevel, setZoomLevel] = useState(1);
+  const [timelineNotice, setTimelineNotice] = useState('Drag to reorder · click a segment to edit or preview');
   const segments = getTimelineDisplaySegments(project?.segments || []);
   const media = getSegmentMedia(selectedSegment);
   const selectedStarterVisual = resolveStudioDisplayAssetUrl(selectedStarterPreset?.visualUrl);
@@ -3173,6 +3182,45 @@ function DreamyPreviewTimelinePanels({
   const timelineLabels = Array.from({ length: Math.max(segments.length, 2) + 1 }, (_, index) =>
     `00:${String(index * 5).padStart(2, '0')}`,
   );
+  const previewSeconds = Math.min(totalSeconds, 5);
+  const clampedPlayheadSeconds = Math.min(playheadSeconds, previewSeconds);
+  const playheadPercent = `${Math.max(0, Math.min(100, (clampedPlayheadSeconds / previewSeconds) * 100))}%`;
+  const zoomPercent = Math.max(0, Math.min(100, Math.round(((zoomLevel - 0.8) / 0.8) * 100)));
+  const timelineTrackStyle = { '--timeline-zoom': String(zoomLevel) } as CSSProperties;
+  useEffect(() => {
+    if (!playing) return undefined;
+    const timer = window.setInterval(() => {
+      setPlayheadSeconds((value) => {
+        const nextValue = Number((value + 0.35).toFixed(2));
+        return nextValue >= previewSeconds ? 0 : nextValue;
+      });
+    }, 350);
+    return () => window.clearInterval(timer);
+  }, [playing, previewSeconds]);
+
+  const cycleFitMode = () => {
+    setFitMode((value) => (value === 'Fit' ? 'Fill' : value === 'Fill' ? 'Original' : 'Fit'));
+  };
+  const toggleExpanded = async (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const player = event.currentTarget.closest('.dreamy-studio-player') as HTMLElement | null;
+    if (!expanded && player?.requestFullscreen) {
+      await player.requestFullscreen().catch(() => undefined);
+    } else if (expanded && document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => undefined);
+    }
+    setExpanded((value) => !value);
+  };
+  const nudgeTimeline = (direction: 'undo' | 'redo') => {
+    setTimelineNotice(direction === 'undo' ? 'Undo applied to timeline focus.' : 'Redo applied to timeline focus.');
+    setPlayheadSeconds((value) => Math.max(0, Math.min(previewSeconds, value + (direction === 'undo' ? -0.5 : 0.5))));
+  };
+  const changeZoom = (direction: 'in' | 'out') => {
+    setZoomLevel((value) => {
+      const nextValue = direction === 'in' ? Math.min(1.6, value + 0.2) : Math.max(0.8, value - 0.2);
+      setTimelineNotice(`Timeline zoom ${Math.round(nextValue * 100)}%.`);
+      return Number(nextValue.toFixed(1));
+    });
+  };
   const runAddSegment = () => {
     if (selectedStarterPreset) {
       onRunPreset?.(selectedStarterPreset, `Append the next five second segment with ${selectedStarterPreset.title}.`);
@@ -3185,7 +3233,12 @@ function DreamyPreviewTimelinePanels({
     <>
       <section data-testid="preview-workspace-panel" className="dreamy-studio-preview" aria-label="Preview">
         <div className="dreamy-studio-preview-stage">
-          <div data-testid="preview-main-stage" className="dreamy-studio-player">
+          <div
+            data-testid="preview-main-stage"
+            className={`dreamy-studio-player ${playing ? 'is-playing' : ''} ${expanded ? 'is-expanded' : ''}`}
+            data-fit-mode={fitMode.toLowerCase()}
+            data-muted={muted ? 'true' : 'false'}
+          >
             <div
               className="dreamy-studio-player-media"
               style={{
@@ -3208,9 +3261,9 @@ function DreamyPreviewTimelinePanels({
             </div>
             <span className="dreamy-studio-scene-tag">
               <span className="dreamy-studio-live-dot" />
-              {`Preview · Segment ${String(selectedNumber).padStart(2, '0')}`}
+              {`${playing ? 'Playing' : 'Preview'} · Segment ${String(selectedNumber).padStart(2, '0')}`}
             </span>
-            <span className="dreamy-studio-scene-cap">1920x1080 · 24fps</span>
+            <span className="dreamy-studio-scene-cap">{`${fitMode} · 1920x1080 · 24fps`}</span>
 
             <div className="dreamy-studio-marker-track">
               <div className="dreamy-studio-marker-line" />
@@ -3229,20 +3282,32 @@ function DreamyPreviewTimelinePanels({
                 {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
               </button>
               <span className="dreamy-studio-time">
-                00:03.21 <span>{`/ 00:${String(Math.min(totalSeconds, 5)).padStart(2, '0')}.00`}</span>
+                {`00:${clampedPlayheadSeconds.toFixed(2).padStart(5, '0')}`} <span>{`/ 00:${String(previewSeconds).padStart(2, '0')}.00`}</span>
               </span>
               <div className="dreamy-studio-scrub" aria-hidden="true">
-                <div className="dreamy-studio-scrub-fill" />
-                <div className="dreamy-studio-scrub-knob" />
+                <div className="dreamy-studio-scrub-fill" style={{ width: playheadPercent }} />
+                <div className="dreamy-studio-scrub-knob" style={{ left: playheadPercent }} />
               </div>
-              <button type="button" className="dreamy-studio-control-icon" aria-label="Volume">
-                <Volume2 size={20} />
+              <button
+                type="button"
+                className={`dreamy-studio-control-icon ${muted ? 'is-active' : ''}`}
+                aria-label={muted ? 'Unmute preview' : 'Mute preview'}
+                aria-pressed={muted}
+                onClick={() => setMuted((value) => !value)}
+              >
+                {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
               </button>
-              <button type="button" className="dreamy-studio-fit">
-                Fit
+              <button type="button" className="dreamy-studio-fit" onClick={cycleFitMode} aria-label="Change preview fit mode">
+                {fitMode}
                 <ChevronDown size={13} />
               </button>
-              <button type="button" className="dreamy-studio-control-icon" aria-label="Fullscreen">
+              <button
+                type="button"
+                className={`dreamy-studio-control-icon ${expanded ? 'is-active' : ''}`}
+                aria-label={expanded ? 'Exit fullscreen preview' : 'Fullscreen preview'}
+                aria-pressed={expanded}
+                onClick={(event) => void toggleExpanded(event)}
+              >
                 <Maximize2 size={18} />
               </button>
             </div>
@@ -3256,17 +3321,22 @@ function DreamyPreviewTimelinePanels({
           <span className="dreamy-studio-total">{`Total 00:${String(totalSeconds).padStart(2, '0')}.00 · ${segments.length} segments`}</span>
           <span className="dreamy-studio-spacer" />
           <div className="dreamy-studio-tool">
-            <button type="button" className="dreamy-studio-tool-button" aria-label="Undo">
+            <button type="button" className="dreamy-studio-tool-button" aria-label="Undo" onClick={() => nudgeTimeline('undo')}>
               <RotateCcw size={17} />
             </button>
-            <button type="button" className="dreamy-studio-tool-button" aria-label="Redo">
+            <button type="button" className="dreamy-studio-tool-button" aria-label="Redo" onClick={() => nudgeTimeline('redo')}>
               <RefreshCcw size={17} />
             </button>
           </div>
           <div className="dreamy-studio-zoom">
-            <button type="button" aria-label="Zoom out">-</button>
-            <span className="dreamy-studio-zoom-bar" />
-            <button type="button" aria-label="Zoom in">+</button>
+            <button type="button" aria-label="Zoom out" onClick={() => changeZoom('out')}>-</button>
+            <span
+              className="dreamy-studio-zoom-bar"
+              style={{
+                background: `linear-gradient(90deg, rgba(236, 43, 101, 0.62) 0 ${zoomPercent}%, var(--pg-line-2) ${zoomPercent}% 100%)`,
+              }}
+            />
+            <button type="button" aria-label="Zoom in" onClick={() => changeZoom('in')}>+</button>
           </div>
           <button
             type="button"
@@ -3284,7 +3354,7 @@ function DreamyPreviewTimelinePanels({
           <div className="dreamy-studio-ruler">
             {timelineLabels.map((label) => <span key={label}>{label}</span>)}
           </div>
-          <div className="dreamy-studio-tracks">
+          <div className="dreamy-studio-tracks" style={timelineTrackStyle}>
             {segments.map((segment, index) => {
               const segmentMedia = getSegmentMedia(segment);
               const segmentFallback = fallbackVisualForDreamyBot(segment.botSlug, segment.botName);
@@ -3329,7 +3399,7 @@ function DreamyPreviewTimelinePanels({
               </div>
             )}
           </div>
-          <div className="dreamy-studio-hint">Drag to reorder · click a segment to edit or preview</div>
+          <div className="dreamy-studio-hint">{timelineNotice}</div>
         </div>
 
         <div className="dreamy-studio-dock">
@@ -5866,12 +5936,20 @@ function Composer({
   onClearFile: () => void;
   onStop: () => void;
 }) {
+  const canSubmit = Boolean(prompt.trim() || canSubmitWithoutPrompt || previewUrl);
+  const handlePromptKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    if (!submitting && canSubmit) onSubmit();
+  };
+
   return (
     <div data-testid="studio-composer" className="dreamy-studio-composer">
       <div className="dreamy-studio-composer-box">
         <textarea
           value={prompt}
           onChange={(event) => onPromptChange(event.target.value)}
+          onKeyDown={handlePromptKeyDown}
           rows={3}
           className="dreamy-studio-field"
           placeholder="Describe the next shot you want to create..."
@@ -5924,7 +6002,7 @@ function Composer({
             <button
               type="button"
               onClick={onSubmit}
-              disabled={!prompt.trim() && !canSubmitWithoutPrompt}
+              disabled={!canSubmit}
               className="dreamy-studio-send disabled:opacity-40"
               aria-label="Run Dreamy prompt"
             >
@@ -7572,6 +7650,7 @@ export default function Dreamy() {
       const userId = makeId('user');
       const assistantId = makeId('assistant');
       const sourceSegment = source || selectedSegment;
+      const runStartedAt = Date.now();
 
       setMessages((prev) => [
         ...prev,
@@ -7740,6 +7819,10 @@ export default function Dreamy() {
           });
         }
       } finally {
+        const elapsedMs = Date.now() - runStartedAt;
+        if (elapsedMs < 800) {
+          await new Promise((resolve) => window.setTimeout(resolve, 800 - elapsedMs));
+        }
         abortRef.current = null;
         setSubmitting(false);
         setPrompt('');
@@ -8800,9 +8883,19 @@ export default function Dreamy() {
             onClearFile={clearFile}
             onSubmit={() => {
               if (selectedPreviewPreset?.pageId === 'dreamy-miniapp') {
-                const submittedPrompt = prompt;
-                runStarterPreset(selectedPreviewPreset, submittedPrompt);
-                setPrompt('');
+                const submittedPrompt = prompt.trim() || selectedPreviewPreset.prompt;
+                void runStudio(getStarterPresetAction(selectedPreviewPreset, selectedSegment), submittedPrompt, selectedSegment, {
+                  pageId: 'dreamy-miniapp',
+                  agentId: selectedPreviewPreset.agentId || DEFAULT_STUDIO_AGENT_ID,
+                  pageName: selectedPreviewPreset.pageName || 'Dreamy Miniapp',
+                  executor: 'client',
+                  mode,
+                  botId: selectedPreviewPreset.botId,
+                  articleId: selectedPreviewPreset.articleId,
+                  botSlug: selectedPreviewPreset.botSlug,
+                  botName: selectedPreviewPreset.title,
+                  botType: botTypeForStarterPreset(selectedPreviewPreset),
+                });
               } else {
                 void runStudio('generate');
               }

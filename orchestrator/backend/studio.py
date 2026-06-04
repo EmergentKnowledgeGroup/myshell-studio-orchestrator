@@ -3593,6 +3593,13 @@ def _timeline_segment_manifest(segment: StudioSegment, index: int) -> dict[str, 
     }
 
 
+def _timeline_segment_is_export_ready(segment: dict[str, Any]) -> bool:
+    status = str(segment.get("status") or "").lower()
+    if status in {"auth_missing", "cancelled", "error", "queued", "running", "timeout"}:
+        return False
+    return bool(segment.get("mediaUrl") or segment.get("posterUrl"))
+
+
 def _timeline_export_manifest(project: StudioProject, segment_ids: list[str] | None = None) -> dict[str, Any]:
     allowed_ids = set(segment_ids or [])
     source_segments = [
@@ -3602,7 +3609,7 @@ def _timeline_export_manifest(project: StudioProject, segment_ids: list[str] | N
     ]
     segments = [_timeline_segment_manifest(segment, index + 1) for index, segment in enumerate(source_segments)]
     video_segments = [segment for segment in segments if segment.get("type") == "video" and segment.get("mediaUrl")]
-    ready_segments = [segment for segment in segments if segment.get("mediaUrl") or segment.get("posterUrl")]
+    ready_segments = [segment for segment in segments if _timeline_segment_is_export_ready(segment)]
     return {
         "kind": "dreamy-long-video-sequence",
         "projectId": project.get("projectId") or "",
@@ -3613,7 +3620,7 @@ def _timeline_export_manifest(project: StudioProject, segment_ids: list[str] | N
             "totalSegments": len(segments),
             "readySegments": len(ready_segments),
             "videoSegments": len(video_segments),
-            "estimatedDurationSeconds": sum(int(segment.get("durationSeconds") or 5) for segment in segments),
+            "estimatedDurationSeconds": sum(int(segment.get("durationSeconds") or 5) for segment in ready_segments),
         },
     }
 

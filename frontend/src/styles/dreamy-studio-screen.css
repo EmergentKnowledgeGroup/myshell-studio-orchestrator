@@ -186,6 +186,14 @@
   background: var(--pg-line);
 }
 
+.dreamy-studio-grid.is-right-collapsed {
+  grid-template-columns: minmax(0, 1fr) 56px;
+}
+
+.dreamy-studio-grid.is-right-open {
+  grid-template-columns: minmax(560px, 3fr) minmax(360px, 2fr);
+}
+
 .dreamy-studio-chat {
   grid-row: 1 / 3;
   grid-column: 1;
@@ -248,6 +256,25 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
+}
+
+.dreamy-studio-thread-toolbar {
+  position: sticky;
+  top: -20px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -20px -20px 0;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--pg-line);
+  background: rgba(5, 5, 7, 0.92);
+  backdrop-filter: blur(12px);
+  color: var(--pg-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
 }
 
 .dreamy-studio-thread::-webkit-scrollbar {
@@ -322,6 +349,87 @@
   color: var(--pg-ink-2);
   font-size: 14px;
   line-height: 21px;
+}
+
+.dreamy-studio-status-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--pg-line-2);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--pg-ink-3);
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.dreamy-studio-status-chip.is-running {
+  border-color: rgba(236, 43, 101, 0.42);
+  background: rgba(236, 43, 101, 0.12);
+  color: var(--pg-blush);
+}
+
+.dreamy-studio-status-chip.is-error {
+  border-color: rgba(255, 95, 122, 0.42);
+  background: rgba(255, 95, 122, 0.12);
+  color: #ff9cab;
+}
+
+.dreamy-studio-callout {
+  margin-top: 10px;
+  display: grid;
+  gap: 5px;
+  border-radius: 10px;
+  border: 1px solid var(--pg-line);
+  background: rgba(255, 255, 255, 0.035);
+  padding: 10px;
+  color: var(--pg-ink-2);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.dreamy-studio-callout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #fff;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.dreamy-studio-working-line {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--pg-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.dreamy-studio-error-box {
+  margin-top: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 95, 122, 0.35);
+  background: rgba(255, 95, 122, 0.1);
+  padding: 9px 10px;
+  color: #ffd2d9;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.dreamy-studio-inline-actions {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .dreamy-studio-choice-head {
@@ -730,7 +838,144 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
   background: var(--pg-bg);
+}
+
+.dreamy-studio-right-rail {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: var(--pg-bg);
+  border-left: 1px solid var(--pg-line);
+}
+
+.dreamy-studio-rail-button {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--pg-ink-3);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+}
+
+.dreamy-studio-rail-button svg,
+.dreamy-studio-rail-button b {
+  writing-mode: horizontal-tb;
+}
+
+.dreamy-studio-rail-button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.dreamy-studio-right-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px 0;
+}
+
+.dreamy-studio-right-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 800;
+}
+
+.dreamy-studio-right-subtitle {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pg-ink-3);
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 600;
+}
+
+.dreamy-studio-run-pill {
+  display: inline-flex;
+  height: 26px;
+  flex: none;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--pg-line-2);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--pg-ink-2);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.dreamy-studio-run-pill.is-running {
+  border-color: rgba(236, 43, 101, 0.42);
+  background: rgba(236, 43, 101, 0.12);
+  color: var(--pg-blush);
+}
+
+.dreamy-studio-run-pill.is-done {
+  border-color: rgba(15, 188, 120, 0.42);
+  background: rgba(15, 188, 120, 0.12);
+  color: #35d690;
+}
+
+.dreamy-studio-run-pill.is-issue {
+  border-color: rgba(255, 95, 122, 0.42);
+  background: rgba(255, 95, 122, 0.12);
+  color: #ff9cab;
+}
+
+.dreamy-studio-run-progress {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 10px 18px 0;
+}
+
+.dreamy-studio-run-progress-bar {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.dreamy-studio-run-progress-bar span {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  border-radius: inherit;
+  background: var(--pg-blush);
+  transition: width 180ms ease;
+}
+
+.dreamy-studio-run-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--pg-ink-4);
+  font-size: 10px;
+  line-height: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 .dreamy-studio-preview-stage {
@@ -767,6 +1012,7 @@
 .dreamy-studio-player-media {
   position: absolute;
   inset: 0;
+  pointer-events: none;
   background:
     radial-gradient(40% 70% at 16% 55%, rgba(236, 43, 101, 0.5), transparent 55%),
     radial-gradient(45% 65% at 60% 28%, rgba(120, 110, 255, 0.45), transparent 55%),
@@ -777,6 +1023,7 @@
 .dreamy-studio-player-media img {
   width: 100%;
   height: 100%;
+  pointer-events: none;
   object-fit: contain;
   transition: transform 160ms ease, object-fit 160ms ease, opacity 160ms ease;
 }
@@ -998,6 +1245,10 @@
 .dreamy-studio-timeline {
   grid-row: 2;
   grid-column: 2;
+  position: relative;
+  z-index: 2;
+  min-height: 0;
+  overflow: hidden;
   background: var(--pg-surface);
   border-top: 1px solid var(--pg-line);
 }

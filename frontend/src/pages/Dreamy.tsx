@@ -226,12 +226,29 @@ interface ChatItem {
   role: 'user' | 'assistant';
   content: string;
   createdAt: string;
+  kind?: 'message' | 'choice' | 'receipt' | 'run';
   action?: StudioAction;
   pending?: boolean;
   error?: string;
+  hasImage?: boolean;
+  runId?: string;
+  status?: StudioStatus | 'pending' | 'ready';
+  jobId?: string;
   route?: StudioRouteEvent;
   steps?: StudioProgressEvent[];
   segmentId?: string;
+}
+
+interface ActiveRunPanelState {
+  id: string;
+  status: StudioStatus | 'idle';
+  title: string;
+  message: string;
+  botName?: string;
+  jobId?: string;
+  segmentId?: string;
+  progress: number;
+  steps: StudioProgressEvent[];
 }
 
 interface StudioDispatchRunOverride {
@@ -2782,6 +2799,179 @@ function ChatThreadPanel({
   );
 }
 
+function DreamyThreadMessage({
+  message,
+  selectedSegment,
+  submitting,
+  onAction,
+}: {
+  message: ChatItem;
+  selectedSegment?: StudioSegment | null;
+  submitting: boolean;
+  onAction: (action: StudioAction, prompt?: string, source?: StudioSegment | null) => void;
+}) {
+  const isUser = message.role === 'user';
+  const title = isUser ? 'You' : 'Orchestrator';
+  const statusLabel = message.pending
+    ? 'Running'
+    : message.error
+      ? 'Needs review'
+      : message.status === 'done'
+        ? 'Done'
+        : message.kind === 'receipt'
+          ? 'Selected'
+          : 'Ready';
+  return (
+    <div className="dreamy-studio-msg">
+      <div className={`dreamy-studio-msg-avatar ${isUser ? 'dreamy-studio-msg-avatar-user' : 'dreamy-studio-msg-avatar-bot'}`}>
+        {isUser ? 'D' : <Bot size={15} />}
+      </div>
+      <div className="min-w-0">
+        <div className="dreamy-studio-who">
+          <span className="dreamy-studio-name">{title}</span>
+          <span className="dreamy-studio-time">10:41 AM</span>
+          {!isUser && <span className={`dreamy-studio-status-chip ${message.pending ? 'is-running' : message.error ? 'is-error' : ''}`}>{statusLabel}</span>}
+          {message.hasImage && <span className="dreamy-studio-status-chip">Image attached</span>}
+        </div>
+        <div className={isUser ? 'dreamy-studio-bubble' : 'dreamy-studio-body-text'}>{message.content}</div>
+        {message.route && (
+          <div className="dreamy-studio-callout">
+            <div className="dreamy-studio-callout-head">
+              <span>{message.route.bot.name}</span>
+              <span>{message.route.executor}</span>
+            </div>
+            <div>{message.route.analysis}</div>
+            <div className="dreamy-studio-faint">
+              {message.route.page?.name || message.route.api || 'Dreamy'}
+              {message.route.navigationPath ? ` · ${message.route.navigationPath}` : ''}
+            </div>
+            <div>{message.route.reason}</div>
+          </div>
+        )}
+        <ThinkingSteps steps={message.steps} />
+        {message.pending && (
+          <div className="dreamy-studio-working-line">
+            <Loader2 size={13} className="animate-spin" />
+            Agent is calling the selected workflow
+          </div>
+        )}
+        {message.error && (
+          <div className="dreamy-studio-error-box">
+            {message.error}
+          </div>
+        )}
+        {!isUser && message.segmentId && (
+          <div className="dreamy-studio-inline-actions">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => onAction('extend', 'Extend this into the next shot.', selectedSegment)}
+              className="dreamy-studio-seg-action dreamy-studio-seg-action-primary disabled:opacity-50"
+            >
+              <Plus size={13} />
+              Add segment
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => onAction('retry-agent', 'Try another agent for this result.', selectedSegment)}
+              className="dreamy-studio-seg-action disabled:opacity-50"
+            >
+              <RefreshCcw size={13} />
+              Try another
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function BotChoiceMessage({
+  choicePresets,
+  activeStarterPresetId,
+  selectableBotCount,
+  onSelectPreset,
+  onOpenAllBots,
+}: {
+  choicePresets: StudioStarterPreset[];
+  activeStarterPresetId?: string;
+  selectableBotCount: number;
+  onSelectPreset: (preset: StudioStarterPreset) => void;
+  onOpenAllBots: () => void;
+}) {
+  return (
+    <div className="dreamy-studio-msg" data-testid="initial-bot-choice-message">
+      <div className="dreamy-studio-msg-avatar dreamy-studio-msg-avatar-bot">
+        <Bot size={15} />
+      </div>
+      <div className="min-w-0">
+        <div className="dreamy-studio-who">
+          <span className="dreamy-studio-name">Orchestrator</span>
+          <span className="dreamy-studio-time">10:41 AM</span>
+        </div>
+        <div className="dreamy-studio-body-text">
+          I found <b className="text-white">{choicePresets.length || selectableBotCount} scenes</b> that match your prompt.
+          Pick one once, then we continue in chat.
+        </div>
+        <div className="dreamy-studio-choice-head">
+          <span className="dreamy-studio-eyebrow">Choose a scene</span>
+          <button
+            type="button"
+            data-testid="all-dreamy-bots-button"
+            className="dreamy-studio-ghost-pill dreamy-studio-ghost-pill-compact"
+            onClick={onOpenAllBots}
+          >
+            <Bot size={12} />
+            All Dreamy bots
+            <span>{selectableBotCount}</span>
+          </button>
+        </div>
+        <div data-testid="all-bot-previews" className="dreamy-studio-choice-list">
+          {choicePresets.map((preset, index) => {
+            const selected = activeStarterPresetId === preset.id;
+            const cost = preset.workflow.toLowerCase().includes('video') ? (index === 2 ? 56 : 48) : 44;
+            const visual = resolveStudioDisplayAssetUrl(preset.visualUrl) || preset.fallbackVisualUrl || fallbackVisualForDreamyBot(preset.botSlug, preset.title);
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                data-testid="dreamy-scene-choice"
+                aria-pressed={selected}
+                onClick={() => onSelectPreset(preset)}
+                className={`dreamy-studio-choice ${selected ? 'is-on' : ''}`}
+              >
+                <span className="dreamy-studio-choice-thumb">
+                  {visual ? <img src={visual} alt="" /> : null}
+                </span>
+                <span className="min-w-0">
+                  <span className="dreamy-studio-choice-title">{preset.title}</span>
+                  <span className="dreamy-studio-choice-desc">
+                    {preset.workflow} · {preset.previewAccepted ? 'ready media' : preset.previewLabel} · 5s
+                  </span>
+                </span>
+                <span className="dreamy-studio-pickside">
+                  <span className="dreamy-studio-cost-mini">
+                    <Zap size={11} fill="currentColor" />
+                    {cost}
+                  </span>
+                  <span className="dreamy-studio-radio">
+                    <CheckCircle2 size={11} />
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="dreamy-studio-choice-foot">
+          <span className="dreamy-studio-faint">{`${choicePresets.length} quick choices · tap to preview`}</span>
+          <span className="dreamy-studio-faint">switch anytime from bots</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function DreamyOrchestratorThread({
   project,
   messages,
@@ -2793,13 +2983,13 @@ function DreamyOrchestratorThread({
   manualBotIdsText,
   manualBotEntries,
   selectedManualBotEntryId,
+  initialChoiceDone,
   submitting,
   onSelectPreset,
   onManualBotIdsChange,
   onSelectManualBot,
   onRunManualBot,
   onRunManualBotSequence,
-  onRunPreset,
   onAction,
 }: {
   project: StudioProject | null;
@@ -2812,16 +3002,17 @@ function DreamyOrchestratorThread({
   manualBotIdsText: string;
   manualBotEntries: ManualBotEntry[];
   selectedManualBotEntryId?: string;
+  initialChoiceDone: boolean;
   submitting: boolean;
   onSelectPreset: (preset: StudioStarterPreset) => void;
   onManualBotIdsChange: (value: string) => void;
   onSelectManualBot: (entry: ManualBotEntry) => void;
   onRunManualBot: (entry: ManualBotEntry) => void;
   onRunManualBotSequence: () => void;
-  onRunPreset?: (preset: StudioStarterPreset, prompt?: string) => void;
   onAction: (action: StudioAction, prompt?: string, source?: StudioSegment | null) => void;
 }) {
   const [allBotPickerOpen, setAllBotPickerOpen] = useState(false);
+  const endRef = useRef<HTMLDivElement | null>(null);
   const activeStarterPresetId = selectedStarterPreset?.id || selectedStarterPresetId;
   const selectableBotCount = allBotPresets.length || starterPresets.length;
   const choicePresets = useMemo(() => {
@@ -2834,48 +3025,33 @@ function DreamyOrchestratorThread({
       return true;
     }).slice(0, 4);
   }, [allBotPresets, selectedStarterPreset, starterPresets]);
-  const latestUserMessage = [...messages].reverse().find((message) => message.role === 'user');
-  const latestAssistantError = [...messages].reverse().find((message) => message.error);
-  const displayPrompt =
-    latestUserMessage?.content ||
-    selectedStarterPreset?.prompt ||
-    'Generate a 5s rooftop suite at night - neon skyline through the window, slow push-in, cinematic.';
-  const segments = getTimelineDisplaySegments(project?.segments || []);
-  const selectedSegmentIndex = selectedSegment ? segments.findIndex((segment) => segment.id === selectedSegment.id) : -1;
-  const segmentMedia = getSegmentMedia(selectedSegment);
-  const selectedSegmentNumber = selectedSegmentIndex >= 0 ? selectedSegmentIndex + 1 : Math.max(segments.length, 1);
-  const selectedBotName = selectedStarterPreset?.title || selectedSegment?.botName || choicePresets[0]?.title || 'Dreamy bot';
   const allPresets = allBotPresets.length ? allBotPresets : starterPresets;
+  const visibleMessages = messages.filter((message) => {
+    if (message.id === 'welcome') return false;
+    if (!initialChoiceDone && message.id === 'verified-workshop-ready') return false;
+    return true;
+  });
+  const selectedBotLabel = selectedStarterPreset?.title || selectedSegment?.botName || '';
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end' });
+  }, [initialChoiceDone, messages.length, submitting]);
 
   return (
     <div className="dreamy-studio-thread-shell">
       <div data-testid="studio-chat-log" className="dreamy-studio-thread" aria-label="Dreamy orchestrator conversation">
-      <div className="dreamy-studio-msg">
-        <div className="dreamy-studio-msg-avatar dreamy-studio-msg-avatar-user">D</div>
-        <div className="min-w-0">
-          <div className="dreamy-studio-who">
-            <span className="dreamy-studio-name">You</span>
-            <span className="dreamy-studio-time">10:41 AM</span>
-          </div>
-          <div className="dreamy-studio-bubble">{displayPrompt}</div>
-        </div>
-      </div>
-
-      <div className="dreamy-studio-msg">
-        <div className="dreamy-studio-msg-avatar dreamy-studio-msg-avatar-bot">
-          <Bot size={15} />
-        </div>
-        <div className="min-w-0">
-          <div className="dreamy-studio-who">
-            <span className="dreamy-studio-name">Orchestrator</span>
-            <span className="dreamy-studio-time">10:41 AM</span>
-          </div>
-          <div className="dreamy-studio-body-text">
-            I found <b className="text-white">{choicePresets.length || selectableBotCount} scenes</b> that match your prompt.
-            Pick the one you want to bring to life.
-          </div>
-          <div className="dreamy-studio-choice-head">
-            <span className="dreamy-studio-eyebrow">Choose a scene</span>
+        {!initialChoiceDone && (
+          <BotChoiceMessage
+            choicePresets={choicePresets}
+            activeStarterPresetId={activeStarterPresetId}
+            selectableBotCount={selectableBotCount}
+            onSelectPreset={onSelectPreset}
+            onOpenAllBots={() => setAllBotPickerOpen(true)}
+          />
+        )}
+        {initialChoiceDone && (
+          <div className="dreamy-studio-thread-toolbar">
+            <span>{selectedBotLabel ? `Selected bot: ${selectedBotLabel}` : 'Chat mode'}</span>
             <button
               type="button"
               data-testid="all-dreamy-bots-button"
@@ -2887,120 +3063,17 @@ function DreamyOrchestratorThread({
               <span>{selectableBotCount}</span>
             </button>
           </div>
-          <div data-testid="all-bot-previews" className="dreamy-studio-choice-list">
-            {choicePresets.map((preset, index) => {
-              const selected = activeStarterPresetId === preset.id;
-              const cost = preset.workflow.toLowerCase().includes('video') ? (index === 2 ? 56 : 48) : 44;
-              const visual = resolveStudioDisplayAssetUrl(preset.visualUrl) || preset.fallbackVisualUrl || fallbackVisualForDreamyBot(preset.botSlug, preset.title);
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  data-testid="dreamy-scene-choice"
-                  aria-pressed={selected}
-                  onClick={() => onSelectPreset(preset)}
-                  className={`dreamy-studio-choice ${selected ? 'is-on' : ''}`}
-                >
-                  <span className="dreamy-studio-choice-thumb">
-                    {visual ? <img src={visual} alt="" /> : null}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="dreamy-studio-choice-title">{preset.title}</span>
-                    <span className="dreamy-studio-choice-desc">
-                      {preset.workflow} · {preset.previewAccepted ? 'ready media' : preset.previewLabel} · 5s
-                    </span>
-                  </span>
-                  <span className="dreamy-studio-pickside">
-                    <span className="dreamy-studio-cost-mini">
-                      <Zap size={11} fill="currentColor" />
-                      {cost}
-                    </span>
-                    <span className="dreamy-studio-radio">
-                      <CheckCircle2 size={11} />
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="dreamy-studio-choice-foot">
-            <span className="dreamy-studio-faint">{`${choicePresets.length} quick choices · tap to preview`}</span>
-            <span className="dreamy-studio-faint">switch anytime</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="dreamy-studio-msg">
-        <div className="dreamy-studio-msg-avatar dreamy-studio-msg-avatar-bot">
-          <Sparkles size={15} />
-        </div>
-        <div className="min-w-0">
-          <div className="dreamy-studio-who">
-            <span className="dreamy-studio-name">Orchestrator</span>
-            <span className="dreamy-studio-time">10:41 AM</span>
-          </div>
-          <div className="dreamy-studio-body-text">
-            Segment <b className="text-white">{String(selectedSegmentNumber).padStart(2, '0')}</b> is ready. Added to the timeline.
-          </div>
-          <div className="dreamy-studio-segment-card dreamy-studio-segment-card-compact">
-            <div className="dreamy-studio-segment-compact">
-              <div className="dreamy-studio-segment-thumb">
-                {segmentMedia ? <img src={segmentMedia} alt="" /> : null}
-                <button type="button" className="dreamy-studio-segment-play" aria-label="Preview segment">
-                  <Play size={14} fill="currentColor" />
-                </button>
-                <span className="dreamy-studio-duration">00:05</span>
-              </div>
-              <div className="dreamy-studio-segment-meta">
-                <div className="dreamy-studio-eyebrow">Current result</div>
-                <div className="dreamy-studio-seg-pills">
-                  <span className="dreamy-studio-seg-pill"><span className="dreamy-studio-faint">Source</span><b>{selectedSegment?.botSlug || selectedStarterPreset?.botSlug || 'keyframe_02'}</b></span>
-                  <span className="dreamy-studio-seg-pill"><span className="dreamy-studio-faint">Bot</span><b>{selectedBotName}</b></span>
-                  <span className="dreamy-studio-seg-pill"><span className="dreamy-studio-faint">Next</span><b>Add segment</b></span>
-                </div>
-              </div>
-            </div>
-            <div className="dreamy-studio-seg-actions">
-              <button
-                type="button"
-                data-testid="orchestrator-extend-segment"
-                disabled={submitting || (!selectedSegment && !selectedStarterPreset)}
-                onClick={() => {
-                  if (selectedStarterPreset) onRunPreset?.(selectedStarterPreset, `Extend ${selectedBotName} as the next five second shot.`);
-                  else onAction('extend', 'Extend this into the next shot.', selectedSegment);
-                }}
-                className="dreamy-studio-seg-action dreamy-studio-seg-action-primary disabled:opacity-50"
-              >
-                <Plus size={13} />
-                Extend
-              </button>
-              <button
-                type="button"
-                disabled={!selectedSegment || submitting}
-                onClick={() => onAction('extend', 'Use this segment as the source for the next shot.', selectedSegment)}
-                className="dreamy-studio-seg-action disabled:opacity-50"
-              >
-                Use as next source
-              </button>
-              <span className="dreamy-studio-spacer" />
-              <button type="button" className="dreamy-studio-seg-action !w-8 !px-0" aria-label="More segment actions">
-                ...
-              </button>
-            </div>
-          </div>
-          {latestAssistantError?.error && (
-            <div className="mt-3 rounded-lg border border-red-400/35 bg-red-500/10 p-2 text-xs leading-5 text-red-100">
-              {latestAssistantError.error}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="sr-only">
-        {messages.map((message) => (
-          <span key={message.id}>{message.content}</span>
+        )}
+        {visibleMessages.map((message) => (
+          <DreamyThreadMessage
+            key={message.id}
+            message={message}
+            selectedSegment={selectedSegment}
+            submitting={submitting}
+            onAction={onAction}
+          />
         ))}
-      </div>
+        <div ref={endRef} />
       </div>
 
       {allBotPickerOpen && (
@@ -3137,9 +3210,13 @@ function DreamyPreviewTimelinePanels({
   project,
   selectedSegment,
   selectedStarterPreset,
+  rightPanelOpen,
+  rightPanelMode,
+  activeRun,
+  onOpenRightPanel,
+  onCloseRightPanel,
   onSelectSegment,
   onAction,
-  onRunPreset,
   onExportAllSegments,
   timelineExporting,
   submitting,
@@ -3147,9 +3224,13 @@ function DreamyPreviewTimelinePanels({
   project: StudioProject | null;
   selectedSegment?: StudioSegment | null;
   selectedStarterPreset?: StudioStarterPreset | null;
+  rightPanelOpen: boolean;
+  rightPanelMode: 'progress' | 'result';
+  activeRun: ActiveRunPanelState;
+  onOpenRightPanel: () => void;
+  onCloseRightPanel: () => void;
   onSelectSegment: (segmentId: string) => void;
   onAction: (action: StudioAction, prompt?: string, source?: StudioSegment | null) => void;
-  onRunPreset?: (preset: StudioStarterPreset, prompt?: string) => void;
   onExportAllSegments: () => void;
   timelineExporting: boolean;
   submitting: boolean;
@@ -3187,6 +3268,12 @@ function DreamyPreviewTimelinePanels({
   const playheadPercent = `${Math.max(0, Math.min(100, (clampedPlayheadSeconds / previewSeconds) * 100))}%`;
   const zoomPercent = Math.max(0, Math.min(100, Math.round(((zoomLevel - 0.8) / 0.8) * 100)));
   const timelineTrackStyle = { '--timeline-zoom': String(zoomLevel) } as CSSProperties;
+  const latestRunStep = activeRun.steps[activeRun.steps.length - 1];
+  const runTone = activeRun.status === 'done'
+    ? 'done'
+    : activeRun.status === 'error' || activeRun.status === 'auth_missing' || activeRun.status === 'timeout' || activeRun.status === 'cancelled'
+      ? 'issue'
+      : 'running';
   useEffect(() => {
     if (!playing) return undefined;
     const timer = window.setInterval(() => {
@@ -3222,16 +3309,46 @@ function DreamyPreviewTimelinePanels({
     });
   };
   const runAddSegment = () => {
-    if (selectedStarterPreset) {
-      onRunPreset?.(selectedStarterPreset, `Append the next five second segment with ${selectedStarterPreset.title}.`);
-      return;
-    }
-    if (selectedSegment) onAction('extend', 'Extend this into the next shot.', selectedSegment);
+    const prompt = selectedStarterPreset
+      ? `Append the next five second segment with ${selectedStarterPreset.title}.`
+      : 'Extend this into the next shot.';
+    onAction('extend', prompt, selectedSegment);
   };
+
+  if (!rightPanelOpen) {
+    return (
+      <section data-testid="preview-collapsed-rail" className="dreamy-studio-right-rail" aria-label="Collapsed preview">
+        <button type="button" onClick={onOpenRightPanel} className="dreamy-studio-rail-button" aria-label="Open preview and timeline">
+          <PanelRightOpen size={18} />
+          <span>Preview</span>
+          {activeRun.status !== 'idle' && <b>{activeRun.progress}%</b>}
+        </button>
+      </section>
+    );
+  }
 
   return (
     <>
       <section data-testid="preview-workspace-panel" className="dreamy-studio-preview" aria-label="Preview">
+        <div className="dreamy-studio-right-head">
+          <div className="min-w-0">
+            <div className="dreamy-studio-right-title">{rightPanelMode === 'progress' ? activeRun.title : 'Preview'}</div>
+            <div className="dreamy-studio-right-subtitle">{activeRun.message}</div>
+          </div>
+          <span className={`dreamy-studio-run-pill is-${runTone}`}>{activeRun.status === 'idle' ? 'ready' : activeRun.status}</span>
+          <button type="button" onClick={onCloseRightPanel} className="dreamy-studio-control-icon" aria-label="Collapse preview">
+            <PanelRightOpen size={16} className="rotate-180" />
+          </button>
+        </div>
+        <div className="dreamy-studio-run-progress" data-testid="right-run-progress">
+          <div className="dreamy-studio-run-progress-bar">
+            <span style={{ width: `${activeRun.progress}%` }} />
+          </div>
+          <div className="dreamy-studio-run-progress-meta">
+            <span>{latestRunStep?.step || 'idle'}</span>
+            <span>{activeRun.progress}%</span>
+          </div>
+        </div>
         <div className="dreamy-studio-preview-stage">
           <div
             data-testid="preview-main-stage"
@@ -6077,6 +6194,17 @@ export default function Dreamy() {
   const [dispatchSessionRunning, setDispatchSessionRunning] = useState(false);
   const [timelineExporting, setTimelineExporting] = useState(false);
   const [deliveryDrawerOpen, setDeliveryDrawerOpen] = useState(false);
+  const [initialChoiceDone, setInitialChoiceDone] = useState(false);
+  const [rightPanelOpen, setRightPanelOpen] = useState(false);
+  const [rightPanelMode, setRightPanelMode] = useState<'progress' | 'result'>('result');
+  const [activeRunPanel, setActiveRunPanel] = useState<ActiveRunPanelState>({
+    id: 'idle',
+    status: 'idle',
+    title: 'Dreamy run',
+    message: 'Submit a prompt to open preview and timeline.',
+    progress: 0,
+    steps: [],
+  });
 
   const selectedSegment = useMemo(() => {
     const segments = getTimelineDisplaySegments(project?.segments || []);
@@ -6126,7 +6254,6 @@ export default function Dreamy() {
   const selectedStarterPreset = useMemo(
     () =>
       selectableStarterPresets.find((preset) => preset.id === selectedStarterPresetId) ||
-      selectableStarterPresets[0] ||
       null,
     [selectableStarterPresets, selectedStarterPresetId],
   );
@@ -6209,24 +6336,52 @@ export default function Dreamy() {
     setSelectedPageId(preset.pageId);
     setSelectedAgentId(preset.agentId);
     setPrompt(preset.prompt);
+    if (!initialChoiceDone) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: makeId('assistant'),
+          role: 'assistant',
+          kind: 'receipt',
+          content: `Selected ${preset.title}. Tell me the next shot, then press Enter to run it.`,
+          createdAt: nowIso(),
+          status: 'ready',
+        },
+      ]);
+    }
+    setInitialChoiceDone(true);
     setActiveTab('preview');
     trackEvent('dreamy_studio_preset_selected', {
       preset_id: preset.id,
       bot_slug: preset.botSlug,
       page_id: preset.pageId,
     });
-  }, []);
+  }, [initialChoiceDone]);
   const selectManualBotEntry = useCallback((entry: ManualBotEntry) => {
     setSelectedManualBotEntryId(entry.id);
     setSelectedPageId('dreamy-miniapp');
     setSelectedAgentId(DEFAULT_STUDIO_AGENT_ID);
+    if (!initialChoiceDone) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: makeId('assistant'),
+          role: 'assistant',
+          kind: 'receipt',
+          content: `Selected ${entry.botName}. Tell me the next shot, then press Enter to run it.`,
+          createdAt: nowIso(),
+          status: 'ready',
+        },
+      ]);
+    }
+    setInitialChoiceDone(true);
     setActiveTab('preview');
     trackEvent('dreamy_studio_manual_bot_selected', {
       bot_id: entry.botId,
       bot_slug: entry.botSlug,
       bot_type: entry.botType,
     });
-  }, []);
+  }, [initialChoiceDone]);
   const displayedHubJobs = useMemo(
     () => hubJobs.filter((job) => {
       if (queueStatusFilter !== 'all' && job.status !== queueStatusFilter) return false;
@@ -7189,7 +7344,7 @@ export default function Dreamy() {
   }, []);
 
   const registerClientExecution = useCallback(
-    async (request: StudioExecutionRequest, projectId: string, fileForRequest: File | null, assistantId: string) => {
+    async (request: StudioExecutionRequest, projectId: string, fileForRequest: File | null, assistantId: string, runId?: string) => {
       const sourceUrl = request.sourceSegment?.url || request.sourceSegment?.posterUrl;
       const expectedType: StudioSegment['type'] = request.botType === 'image-to-video' ? 'video' : 'image';
       await postStudioClientResult(projectId, {
@@ -7215,9 +7370,20 @@ export default function Dreamy() {
         message: 'Queued locally; media result will attach when ready',
         progress: 38,
       });
+      if (runId) {
+        setActiveRunPanel((current) => current.id === runId ? {
+          ...current,
+          status: 'running',
+          message: 'Queued locally; media result will attach when ready.',
+          progress: Math.max(current.progress, 38),
+          steps: [...current.steps, { step: 'handoff', message: 'Queued locally; media result will attach when ready', progress: 38 }],
+        } : current);
+      }
       updateAssistant(assistantId, {
         pending: true,
         segmentId: request.segmentId,
+        jobId: request.jobId,
+        status: 'running',
         content: 'Segment accepted locally; Dreamy media is being prepared.',
       });
 
@@ -7256,9 +7422,22 @@ export default function Dreamy() {
         updateAssistant(assistantId, {
           pending: false,
           segmentId: request.segmentId,
+          jobId: request.jobId,
+          status: 'auth_missing',
           content: 'Dreamy Miniapp needs Telegram auth before it can run.',
           error: authStatus.message,
         });
+        if (runId) {
+          setActiveRunPanel((current) => current.id === runId ? {
+            ...current,
+            status: 'auth_missing',
+            message: authStatus.message,
+            progress: 100,
+            segmentId: request.segmentId,
+            jobId: request.jobId,
+          } : current);
+          setRightPanelMode('result');
+        }
         return;
       }
 
@@ -7268,6 +7447,15 @@ export default function Dreamy() {
           message: `Submitting ${request.botName}`,
           progress: 52,
         });
+        if (runId) {
+          setActiveRunPanel((current) => current.id === runId ? {
+            ...current,
+            status: 'running',
+            message: `Submitting ${request.botName}.`,
+            progress: Math.max(current.progress, 52),
+            steps: [...current.steps, { step: 'miniapp', message: `Submitting ${request.botName}`, progress: 52 }],
+          } : current);
+        }
         const job = await withTimeout(
           submitDreamyMiniappJob({
             slugId: request.botSlug || DEFAULT_DREAMY_SLUG,
@@ -7313,8 +7501,21 @@ export default function Dreamy() {
         updateAssistant(assistantId, {
           pending: false,
           segmentId: request.segmentId,
+          jobId: request.jobId,
+          status,
           content: status === 'done' ? 'Segment is ready.' : 'Segment is running in Dreamy.',
         });
+        if (runId) {
+          setActiveRunPanel((current) => current.id === runId ? {
+            ...current,
+            status,
+            message: status === 'done' ? 'Segment is ready.' : 'Segment is running in Dreamy.',
+            progress: status === 'done' ? 100 : Math.max(current.progress, 72),
+            segmentId: request.segmentId,
+            jobId: request.jobId,
+          } : current);
+          if (status === 'done') setRightPanelMode('result');
+        }
         void refresh();
       } catch (error) {
         const update = await postStudioClientResult(projectId, {
@@ -7338,9 +7539,22 @@ export default function Dreamy() {
         updateAssistant(assistantId, {
           pending: false,
           segmentId: request.segmentId,
+          jobId: request.jobId,
+          status: 'error',
           content: 'Segment was queued, but client execution needs attention.',
           error: error instanceof Error ? error.message : String(error),
         });
+        if (runId) {
+          setActiveRunPanel((current) => current.id === runId ? {
+            ...current,
+            status: 'error',
+            message: error instanceof Error ? error.message : String(error),
+            progress: 100,
+            segmentId: request.segmentId,
+            jobId: request.jobId,
+          } : current);
+          setRightPanelMode('result');
+        }
       }
     },
     [appendAssistantStep, mergeProject, refresh, updateAssistant],
@@ -7622,8 +7836,12 @@ export default function Dreamy() {
       const targetAgentId = dispatchOverride?.agentId || selectedAgentId;
       const targetPageName = dispatchOverride?.pageName || targetPage?.name || String(targetPageId);
       const targetExecutor = dispatchOverride?.executor || targetPage?.executor;
-      const targetBotId = dispatchOverride?.botId || (targetPageId === 'dreamy-miniapp' ? selectedManualBotEntry?.botId : undefined);
-      const targetArticleId = dispatchOverride?.articleId || (targetPageId === 'dreamy-miniapp' ? selectedManualBotEntry?.articleId : undefined);
+      const targetBotId = dispatchOverride?.botId || (
+        targetPageId === 'dreamy-miniapp' ? selectedManualBotEntry?.botId || selectedStarterPreset?.botId : undefined
+      );
+      const targetArticleId = dispatchOverride?.articleId || (
+        targetPageId === 'dreamy-miniapp' ? selectedManualBotEntry?.articleId || selectedStarterPreset?.articleId : undefined
+      );
       const targetBotSequence = dispatchOverride?.botSequence;
       const targetBotSlug = dispatchOverride?.botSlug || (
         targetPageId === 'dreamy-miniapp' ? selectedManualBotEntry?.botSlug || selectedStarterPreset?.botSlug : undefined
@@ -7649,13 +7867,37 @@ export default function Dreamy() {
       const fileForRequest = selectedFile;
       const userId = makeId('user');
       const assistantId = makeId('assistant');
+      const runId = makeId('run');
       const sourceSegment = source || selectedSegment;
       const runStartedAt = Date.now();
 
+      setInitialChoiceDone(true);
+      setRightPanelOpen(true);
+      setRightPanelMode('progress');
+      setActiveRunPanel({
+        id: runId,
+        status: 'running',
+        title: targetBotName ? `Calling ${targetBotName}` : 'Routing Dreamy run',
+        message: 'Routing next segment...',
+        botName: targetBotName,
+        progress: 8,
+        steps: [{ step: 'route', message: 'Routing request through Dreamy Studio.', progress: 8 }],
+      });
       setMessages((prev) => [
         ...prev,
-        { id: userId, role: 'user', content: runPrompt, action, createdAt: nowIso(), hasImage: Boolean(fileForRequest) },
-        { id: assistantId, role: 'assistant', content: 'Routing next segment...', pending: true, createdAt: nowIso(), action },
+        { id: userId, role: 'user', kind: 'message', content: runPrompt, action, createdAt: nowIso(), hasImage: Boolean(fileForRequest), runId },
+        {
+          id: assistantId,
+          role: 'assistant',
+          kind: 'run',
+          content: 'Routing next segment...',
+          pending: true,
+          createdAt: nowIso(),
+          action,
+          runId,
+          status: 'running',
+          steps: [{ step: 'route', message: 'Routing request through Dreamy Studio.', progress: 8 }],
+        },
       ]);
       setSubmitting(true);
       setActiveTab('preview');
@@ -7721,10 +7963,24 @@ export default function Dreamy() {
                     ? `Matched ${event.page.name}.`
                     : `Matched ${event.bot.name}.`,
               });
+              setActiveRunPanel((current) => current.id === runId ? {
+                ...current,
+                title: event.executor === 'navigation' && event.page?.name ? `Opening ${event.page.name}` : `Calling ${event.bot.name}`,
+                message: event.reason || event.analysis || 'Route selected.',
+                botName: event.bot.name,
+                progress: Math.max(current.progress, 20),
+                steps: [...current.steps, { step: 'route', message: event.analysis || `Matched ${event.bot.name}.`, progress: 20 }],
+              } : current);
               return;
             }
             if (rawEventName === 'progress' && 'step' in event) {
               appendAssistantStep(assistantId, event);
+              setActiveRunPanel((current) => current.id === runId ? {
+                ...current,
+                message: event.message,
+                progress: Math.max(current.progress, event.progress ?? current.progress),
+                steps: [...current.steps, event],
+              } : current);
               return;
             }
             if (rawEventName === 'execution_request' && 'segmentId' in event && 'segment' in event) {
@@ -7741,10 +7997,24 @@ export default function Dreamy() {
               });
               updateAssistant(assistantId, {
                 segmentId: executionEvent.segmentId,
+                jobId: executionEvent.jobId,
+                status: executionEvent.segment.status,
                 content: `Queued ${executionEvent.botName}.`,
               });
+              setActiveRunPanel((current) => current.id === runId ? {
+                ...current,
+                title: `Calling ${executionEvent.botName}`,
+                message: executionEvent.executor === 'client'
+                  ? 'Dreamy client execution requested.'
+                  : `Queued ${executionEvent.executor} execution.`,
+                botName: executionEvent.botName,
+                jobId: executionEvent.jobId,
+                segmentId: executionEvent.segmentId,
+                progress: Math.max(current.progress, 38),
+                steps: [...current.steps, { step: 'execution', message: `Queued ${executionEvent.botName}.`, progress: 38 }],
+              } : current);
               if (executionEvent.executor === 'client') {
-                await registerClientExecution(executionEvent, currentProjectId, fileForRequest, assistantId);
+                await registerClientExecution(executionEvent, currentProjectId, fileForRequest, assistantId, runId);
               } else if (executionEvent.executor === 'navigation') {
                 const targetPath = normalizeStudioNavigationPath(executionEvent.navigationPath);
                 const missingRouteParams = executionEvent.missingRouteParams || [];
@@ -7752,14 +8022,22 @@ export default function Dreamy() {
                   updateAssistant(assistantId, {
                     pending: false,
                     segmentId: executionEvent.segmentId,
+                    status: 'error',
                     content: `Missing ${missingRouteParams.join(', ')} for ${executionEvent.page?.name || executionEvent.api}.`,
                     error: executionEvent.evidence?.message || `Missing route parameters: ${missingRouteParams.join(', ')}`,
                   });
+                  setActiveRunPanel((current) => current.id === runId ? {
+                    ...current,
+                    status: 'error',
+                    message: `Missing route parameters: ${missingRouteParams.join(', ')}.`,
+                    progress: 100,
+                  } : current);
                   return;
                 }
                 updateAssistant(assistantId, {
                   pending: false,
                   segmentId: executionEvent.segmentId,
+                  status: 'done',
                   content: targetPath
                     ? `Opening ${executionEvent.page?.name || executionEvent.api}.`
                     : `Dispatch target ready: ${executionEvent.page?.name || executionEvent.api}.`,
@@ -7783,6 +8061,7 @@ export default function Dreamy() {
                 updateAssistant(assistantId, {
                   pending: false,
                   segmentId: executionEvent.segmentId,
+                  status: executionEvent.authStatus?.status === 'auth_missing' ? 'auth_missing' : 'running',
                   content:
                     executionEvent.authStatus?.status === 'auth_missing'
                       ? 'MyShell Art needs browser cookies before it can run.'
@@ -7794,30 +8073,98 @@ export default function Dreamy() {
             }
             if (rawEventName === 'job' && 'job' in event) {
               mergeJob(event.job);
+              const evidenceMessage = event.job.evidence?.message || event.job.authStatus?.message || `Job ${event.job.status}.`;
+              updateAssistant(assistantId, {
+                pending: isTransientStudioStatus(event.job.status),
+                jobId: event.job.jobId,
+                segmentId: event.job.segmentId,
+                status: event.job.status,
+                content: event.job.status === 'done' ? 'Segment is ready.' : evidenceMessage,
+                error: event.job.status === 'auth_missing' || event.job.status === 'error' || event.job.status === 'timeout'
+                  ? evidenceMessage
+                  : undefined,
+              });
+              setActiveRunPanel((current) => current.id === runId ? {
+                ...current,
+                status: event.job.status,
+                jobId: event.job.jobId,
+                segmentId: event.job.segmentId,
+                message: evidenceMessage,
+                progress: event.job.status === 'done' || event.job.status === 'auth_missing' || event.job.status === 'error' || event.job.status === 'timeout'
+                  ? 100
+                  : Math.max(current.progress, 62),
+              } : current);
+              if (!isTransientStudioStatus(event.job.status)) setRightPanelMode('result');
               return;
             }
             if (rawEventName === 'project' && 'project' in event) {
               mergeProject(event.project);
+              setRightPanelMode('result');
+              return;
+            }
+            if (rawEventName === 'done' && 'status' in event) {
+              const doneEvent = event as Extract<StudioRunEvent, { status: string }>;
+              const finalStatus = doneEvent.status as StudioStatus;
+              const isDone = finalStatus === 'done';
+              updateAssistant(assistantId, {
+                pending: false,
+                segmentId: doneEvent.segmentId,
+                jobId: doneEvent.jobId,
+                status: finalStatus,
+                content: isDone ? 'Segment is ready and attached to the timeline.' : `Run finished with ${finalStatus}.`,
+                error: isDone ? undefined : `Run finished with ${finalStatus}.`,
+              });
+              setActiveRunPanel((current) => current.id === runId ? {
+                ...current,
+                status: finalStatus,
+                jobId: doneEvent.jobId || current.jobId,
+                segmentId: doneEvent.segmentId || current.segmentId,
+                message: isDone ? 'Segment is ready and attached to the timeline.' : `Run finished with ${finalStatus}.`,
+                progress: 100,
+              } : current);
+              setRightPanelMode('result');
               return;
             }
             if (rawEventName === 'error' && 'message' in event) {
-              updateAssistant(assistantId, { pending: false, error: event.message });
+              updateAssistant(assistantId, { pending: false, status: 'error', error: event.message });
+              setActiveRunPanel((current) => current.id === runId ? {
+                ...current,
+                status: 'error',
+                message: event.message,
+                progress: 100,
+              } : current);
+              setRightPanelMode('result');
             }
           },
         });
       } catch (error) {
         if (controller.signal.aborted) {
-          updateAssistant(assistantId, { pending: false, content: 'Stopped.' });
+          updateAssistant(assistantId, { pending: false, status: 'cancelled', content: 'Stopped.' });
+          setActiveRunPanel((current) => current.id === runId ? {
+            ...current,
+            status: 'cancelled',
+            message: 'Stopped.',
+            progress: 100,
+          } : current);
         } else {
           const fallback = createLocalProject(targetMode, runPrompt, action, sourceSegment || undefined, project);
           mergeProject(fallback);
           updateAssistant(assistantId, {
             pending: false,
             segmentId: fallback.selectedSegmentId || undefined,
+            status: 'error',
             content: 'Local draft segment added.',
             error: error instanceof Error ? error.message : String(error),
           });
+          setActiveRunPanel((current) => current.id === runId ? {
+            ...current,
+            status: 'error',
+            segmentId: fallback.selectedSegmentId || current.segmentId,
+            message: error instanceof Error ? error.message : String(error),
+            progress: 100,
+          } : current);
         }
+        setRightPanelMode('result');
       } finally {
         const elapsedMs = Date.now() - runStartedAt;
         if (elapsedMs < 800) {
@@ -7856,6 +8203,13 @@ export default function Dreamy() {
     abortRef.current?.abort();
     abortRef.current = null;
     setSubmitting(false);
+    setActiveRunPanel((current) => current.status === 'running' ? {
+      ...current,
+      status: 'cancelled',
+      message: 'Stopped.',
+      progress: 100,
+    } : current);
+    setRightPanelMode('result');
   };
 
   const runStarterPreset = useCallback((preset: StudioStarterPreset, overridePrompt?: string) => {
@@ -8194,6 +8548,17 @@ export default function Dreamy() {
     setDeliveryBundle(null);
     setDispatchBatchPlan(null);
     setDispatchSession(null);
+    setInitialChoiceDone(false);
+    setRightPanelOpen(false);
+    setRightPanelMode('result');
+    setActiveRunPanel({
+      id: 'idle',
+      status: 'idle',
+      title: 'Dreamy run',
+      message: 'Submit a prompt to open preview and timeline.',
+      progress: 0,
+      steps: [],
+    });
     forgetLastStudioProjectId();
     clearStudioDispatchSession();
     setMessages([
@@ -8823,7 +9188,7 @@ export default function Dreamy() {
       </div>
       )}
 
-      <main className="dreamy-studio-grid">
+      <main className={`dreamy-studio-grid ${rightPanelOpen ? 'is-right-open' : 'is-right-collapsed'}`}>
         <section
           data-testid="conversation-workspace-panel"
           className="dreamy-studio-chat"
@@ -8849,20 +9214,14 @@ export default function Dreamy() {
             manualBotIdsText={manualBotIdsText}
             manualBotEntries={manualBotEntries}
             selectedManualBotEntryId={selectedManualBotEntryId}
+            initialChoiceDone={initialChoiceDone}
             submitting={submitting}
             onSelectPreset={selectStarterPreset}
             onManualBotIdsChange={setManualBotIdsText}
             onSelectManualBot={selectManualBotEntry}
             onRunManualBot={runManualBotEntry}
             onRunManualBotSequence={runManualBotSequence}
-            onRunPreset={runStarterPreset}
-            onAction={(action, nextPrompt, source) => {
-              if (selectedPreviewPreset?.pageId === 'dreamy-miniapp') {
-                runStarterPreset(selectedPreviewPreset, nextPrompt);
-              } else {
-                void runStudio(action, nextPrompt, source);
-              }
-            }}
+            onAction={(action, nextPrompt, source) => void runStudio(action, nextPrompt, source)}
           />
 
           <Composer
@@ -8884,18 +9243,7 @@ export default function Dreamy() {
             onSubmit={() => {
               if (selectedPreviewPreset?.pageId === 'dreamy-miniapp') {
                 const submittedPrompt = prompt.trim() || selectedPreviewPreset.prompt;
-                void runStudio(getStarterPresetAction(selectedPreviewPreset, selectedSegment), submittedPrompt, selectedSegment, {
-                  pageId: 'dreamy-miniapp',
-                  agentId: selectedPreviewPreset.agentId || DEFAULT_STUDIO_AGENT_ID,
-                  pageName: selectedPreviewPreset.pageName || 'Dreamy Miniapp',
-                  executor: 'client',
-                  mode,
-                  botId: selectedPreviewPreset.botId,
-                  articleId: selectedPreviewPreset.articleId,
-                  botSlug: selectedPreviewPreset.botSlug,
-                  botName: selectedPreviewPreset.title,
-                  botType: botTypeForStarterPreset(selectedPreviewPreset),
-                });
+                void runStudio(getStarterPresetAction(selectedPreviewPreset, selectedSegment), submittedPrompt, selectedSegment);
               } else {
                 void runStudio('generate');
               }
@@ -8908,9 +9256,13 @@ export default function Dreamy() {
           project={project}
           selectedSegment={selectedSegment}
           selectedStarterPreset={selectedPreviewPreset}
+          rightPanelOpen={rightPanelOpen}
+          rightPanelMode={rightPanelMode}
+          activeRun={activeRunPanel}
+          onOpenRightPanel={() => setRightPanelOpen(true)}
+          onCloseRightPanel={() => setRightPanelOpen(false)}
           onSelectSegment={selectSegment}
           onAction={runStudio}
-          onRunPreset={runStarterPreset}
           onExportAllSegments={exportAllSegments}
           timelineExporting={timelineExporting}
           submitting={submitting}

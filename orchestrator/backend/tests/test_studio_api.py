@@ -483,6 +483,48 @@ class StudioApiTest(unittest.TestCase):
         self.assertEqual(restored_body["count"], 1)
         self.assertEqual(restored_body["exports"][0]["exportId"], body["exportId"])
 
+    def test_timeline_export_duration_ignores_unready_segments(self) -> None:
+        segment_ids: list[str] = []
+        project_id = ""
+        for index, status in enumerate(["done", "done", "auth_missing"], start=1):
+            stream_data = {
+                "message": f"create video segment {index}",
+                "action": "extend",
+            }
+            if project_id:
+                stream_data["project_id"] = project_id
+                stream_data["source_segment_id"] = segment_ids[-1]
+            with self.client.stream("POST", "/api/studio/run", data=stream_data) as response:
+                events = _sse_events("".join(response.iter_text()))
+            meta = next(payload for name, payload in events if name == "meta")
+            execution = next(payload for name, payload in events if name == "execution_request")
+            project_id = meta["projectId"]
+            segment_ids.append(execution["segmentId"])
+            payload = {
+                "segmentId": execution["segmentId"],
+                "status": status,
+                "taskId": f"task_video_{index}",
+                "posterUrl": f"https://example.com/video-{index}.jpg",
+                "type": "video",
+            }
+            if status == "done":
+                payload["url"] = f"https://example.com/video-{index}.mp4"
+            self.client.post(f"/api/studio/projects/{project_id}/client-result", json=payload)
+
+        with patch(
+            "studio._compose_timeline_video",
+            return_value={"status": "ready", "mediaUrl": "/generated/studio-exports/export.mp4", "message": "Composed 2 video segments."},
+        ):
+            export = self.client.post(f"/api/studio/projects/{project_id}/timeline-export")
+
+        self.assertEqual(export.status_code, 200)
+        body = export.json()
+        self.assertEqual(body["summary"]["totalSegments"], 3)
+        self.assertEqual(body["summary"]["readySegments"], 2)
+        self.assertEqual(body["summary"]["videoSegments"], 2)
+        self.assertEqual(body["summary"]["estimatedDurationSeconds"], 10)
+        self.assertEqual(body["estimatedDurationSeconds"], 10)
+
     def test_timeline_export_returns_composed_media_when_video_builder_succeeds(self) -> None:
         with self.client.stream(
             "POST",

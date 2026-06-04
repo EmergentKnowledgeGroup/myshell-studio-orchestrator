@@ -20,6 +20,10 @@ export default defineConfig({
         target: ORCHESTRATOR_PROXY_TARGET,
         changeOrigin: true,
       },
+      '/generated': {
+        target: ORCHESTRATOR_PROXY_TARGET,
+        changeOrigin: true,
+      },
     },
   },
   css: {

@@ -2845,7 +2845,8 @@ function DreamyOrchestratorThread({
   const allPresets = allBotPresets.length ? allBotPresets : starterPresets;
 
   return (
-    <div data-testid="studio-chat-log" className="dreamy-studio-thread" aria-label="Dreamy orchestrator conversation">
+    <div className="dreamy-studio-thread-shell">
+      <div data-testid="studio-chat-log" className="dreamy-studio-thread" aria-label="Dreamy orchestrator conversation">
       <div className="dreamy-studio-msg">
         <div className="dreamy-studio-msg-avatar dreamy-studio-msg-avatar-user">D</div>
         <div className="min-w-0">
@@ -2872,7 +2873,16 @@ function DreamyOrchestratorThread({
           </div>
           <div className="dreamy-studio-choice-head">
             <span className="dreamy-studio-eyebrow">Choose a scene</span>
-            <span className="dreamy-studio-faint">{`${choicePresets.length} options`}</span>
+            <button
+              type="button"
+              data-testid="all-dreamy-bots-button"
+              className="dreamy-studio-ghost-pill dreamy-studio-ghost-pill-compact"
+              onClick={() => setAllBotPickerOpen(true)}
+            >
+              <Bot size={12} />
+              All Dreamy bots
+              <span>{selectableBotCount}</span>
+            </button>
           </div>
           <div data-testid="all-bot-previews" className="dreamy-studio-choice-list">
             {choicePresets.map((preset, index) => {
@@ -2911,11 +2921,8 @@ function DreamyOrchestratorThread({
             })}
           </div>
           <div className="dreamy-studio-choice-foot">
-            <button type="button" className="dreamy-studio-ghost-pill" onClick={() => setAllBotPickerOpen(true)}>
-              <RefreshCcw size={13} />
-              Show other scenes
-            </button>
-            <span className="dreamy-studio-faint">Tap a scene to preview · switch anytime</span>
+            <span className="dreamy-studio-faint">{`${choicePresets.length} quick choices · tap to preview`}</span>
+            <span className="dreamy-studio-faint">switch anytime</span>
           </div>
         </div>
       </div>
@@ -2932,21 +2939,22 @@ function DreamyOrchestratorThread({
           <div className="dreamy-studio-body-text">
             Segment <b className="text-white">{String(selectedSegmentNumber).padStart(2, '0')}</b> is ready. Added to the timeline.
           </div>
-          <div className="dreamy-studio-segment-card">
-            <div className="dreamy-studio-segment-thumb">
-              {segmentMedia ? <img src={segmentMedia} alt="" /> : null}
-              <button type="button" className="dreamy-studio-segment-play" aria-label="Preview segment">
-                <Play size={16} fill="currentColor" />
-              </button>
-              <span className="dreamy-studio-duration">00:05</span>
-            </div>
-            <div className="dreamy-studio-segment-meta">
-              <div className="dreamy-studio-eyebrow">Inputs used</div>
-              <div className="dreamy-studio-seg-pills">
-                <span className="dreamy-studio-seg-pill"><span className="dreamy-studio-faint">Source</span><b>{selectedSegment?.botSlug || selectedStarterPreset?.botSlug || 'keyframe_02'}</b></span>
-                <span className="dreamy-studio-seg-pill"><span className="dreamy-studio-faint">Prompt</span><b>{selectedBotName}</b></span>
-                <span className="dreamy-studio-seg-pill"><span className="dreamy-studio-faint">Style</span><b>Cinematic</b></span>
-                <span className="dreamy-studio-seg-pill"><span className="dreamy-studio-faint">Motion</span><b>Slow</b></span>
+          <div className="dreamy-studio-segment-card dreamy-studio-segment-card-compact">
+            <div className="dreamy-studio-segment-compact">
+              <div className="dreamy-studio-segment-thumb">
+                {segmentMedia ? <img src={segmentMedia} alt="" /> : null}
+                <button type="button" className="dreamy-studio-segment-play" aria-label="Preview segment">
+                  <Play size={14} fill="currentColor" />
+                </button>
+                <span className="dreamy-studio-duration">00:05</span>
+              </div>
+              <div className="dreamy-studio-segment-meta">
+                <div className="dreamy-studio-eyebrow">Current result</div>
+                <div className="dreamy-studio-seg-pills">
+                  <span className="dreamy-studio-seg-pill"><span className="dreamy-studio-faint">Source</span><b>{selectedSegment?.botSlug || selectedStarterPreset?.botSlug || 'keyframe_02'}</b></span>
+                  <span className="dreamy-studio-seg-pill"><span className="dreamy-studio-faint">Bot</span><b>{selectedBotName}</b></span>
+                  <span className="dreamy-studio-seg-pill"><span className="dreamy-studio-faint">Next</span><b>Add segment</b></span>
+                </div>
               </div>
             </div>
             <div className="dreamy-studio-seg-actions">
@@ -2990,24 +2998,19 @@ function DreamyOrchestratorThread({
           <span key={message.id}>{message.content}</span>
         ))}
       </div>
+      </div>
 
       {allBotPickerOpen && (
-        <div className="dreamy-studio-dialog-backdrop" role="dialog" aria-modal="true" aria-label="All selectable Dreamy bots">
-          <button
-            type="button"
-            className="absolute inset-0"
-            aria-label="Close all bot picker"
-            onClick={() => setAllBotPickerOpen(false)}
-          />
+        <div className="dreamy-studio-dialog-backdrop" role="dialog" aria-modal="false" aria-label="All selectable Dreamy bots">
           <section className="dreamy-studio-dialog">
             <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-sm font-semibold text-Cr-text-default-v2">
                   <Bot size={15} className="text-dreamy-brand-hot-v2" />
-                  All selectable bots
+                  All Dreamy bots
                 </div>
                 <div className="truncate text-[11px] text-Cr-text-subtler-v2">
-                  Select one bot for the prompt. The canvas preview follows the active choice.
+                  Select one bot for the prompt. The preview follows without leaving the canvas.
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -3023,20 +3026,38 @@ function DreamyOrchestratorThread({
               </div>
             </div>
             <div data-testid="all-bots-modal-list" className="min-h-0 flex-1 overflow-y-auto p-4">
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {allPresets.map((preset) => (
-                  <BotPresetCard
-                    key={`modal-${preset.id}`}
-                    preset={preset}
-                    selected={activeStarterPresetId === preset.id}
-                    submitting={submitting}
-                    variant="modal"
-                    onSelect={(nextPreset) => {
-                      onSelectPreset(nextPreset);
-                      setAllBotPickerOpen(false);
-                    }}
-                  />
-                ))}
+              <div className="dreamy-studio-drawer-list">
+                {allPresets.map((preset) => {
+                  const selected = activeStarterPresetId === preset.id;
+                  const visual = resolveStudioDisplayAssetUrl(preset.visualUrl) || preset.fallbackVisualUrl || fallbackVisualForDreamyBot(preset.botSlug, preset.title);
+                  return (
+                    <button
+                      key={`drawer-${preset.id}`}
+                      type="button"
+                      data-testid="dreamy-drawer-bot-row"
+                      disabled={submitting}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        onSelectPreset(preset);
+                        setAllBotPickerOpen(false);
+                      }}
+                      className={`dreamy-studio-drawer-bot ${selected ? 'is-on' : ''}`}
+                    >
+                      <span className="dreamy-studio-drawer-thumb">
+                        {visual ? <img src={visual} alt="" /> : null}
+                      </span>
+                      <span className="dreamy-studio-drawer-main">
+                        <span className="dreamy-studio-drawer-title">{preset.title}</span>
+                        <span className="dreamy-studio-drawer-desc">
+                          {preset.workflow} · {preset.previewLabel} · {preset.botId || preset.botSlug}
+                        </span>
+                      </span>
+                      <span className={`dreamy-studio-drawer-status ${preset.previewAccepted ? 'is-ready' : ''}`}>
+                        {preset.previewAccepted ? 'ready' : 'preview'}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
               <details data-testid="manual-bot-id-panel" className="mt-4 rounded-lg-v2 border border-white/10 bg-white/[0.03] p-3">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 marker:hidden">

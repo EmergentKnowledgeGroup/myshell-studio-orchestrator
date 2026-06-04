@@ -180,7 +180,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 432px minmax(0, 1fr);
+  grid-template-columns: minmax(560px, 3fr) minmax(360px, 2fr);
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 1px;
   background: var(--pg-line);
@@ -192,6 +192,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  position: relative;
   background: var(--pg-bg);
 }
 
@@ -231,8 +232,16 @@
   font-weight: 500;
 }
 
-.dreamy-studio-thread {
+.dreamy-studio-thread-shell {
+  position: relative;
   flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pg-bg);
+}
+
+.dreamy-studio-thread {
+  height: 100%;
   min-height: 0;
   overflow-y: auto;
   padding: 20px;
@@ -317,8 +326,9 @@
 
 .dreamy-studio-choice-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
+  gap: 12px;
   margin: 12px 0 9px;
 }
 
@@ -477,12 +487,46 @@
   white-space: nowrap;
 }
 
+.dreamy-studio-ghost-pill-compact {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: #fff;
+  background: rgba(236, 43, 101, 0.1);
+  border-color: rgba(236, 43, 101, 0.34);
+}
+
+.dreamy-studio-ghost-pill-compact span {
+  display: inline-flex;
+  min-width: 22px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--pg-blush);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .dreamy-studio-segment-card {
   margin-top: 10px;
   overflow: hidden;
   border-radius: 14px;
   border: 1px solid var(--pg-line);
   background: var(--pg-surface);
+}
+
+.dreamy-studio-segment-card-compact {
+  border-radius: 12px;
+}
+
+.dreamy-studio-segment-compact {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  padding: 10px;
 }
 
 .dreamy-studio-segment-thumb {
@@ -500,6 +544,15 @@
   object-fit: cover;
 }
 
+.dreamy-studio-segment-card-compact .dreamy-studio-segment-thumb {
+  width: 116px;
+  height: 72px;
+  aspect-ratio: auto;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--pg-line);
+}
+
 .dreamy-studio-segment-play {
   position: absolute;
   left: 50%;
@@ -514,6 +567,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.dreamy-studio-segment-card-compact .dreamy-studio-segment-play {
+  width: 34px;
+  height: 34px;
 }
 
 .dreamy-studio-duration {
@@ -533,6 +591,13 @@
 .dreamy-studio-segment-meta {
   padding: 12px 14px;
   border-bottom: 1px solid var(--pg-line);
+}
+
+.dreamy-studio-segment-card-compact .dreamy-studio-segment-meta {
+  min-width: 0;
+  align-self: center;
+  padding: 0;
+  border-bottom: 0;
 }
 
 .dreamy-studio-seg-pills {
@@ -565,6 +630,7 @@
 .dreamy-studio-seg-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 10px 12px;
 }
@@ -653,7 +719,7 @@
 .dreamy-studio-preview-stage {
   flex: 1;
   min-height: 0;
-  padding: 20px 24px 0;
+  padding: 16px 18px 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -661,12 +727,12 @@
 
 .dreamy-studio-player {
   position: relative;
-  width: 100%;
-  max-width: 1100px;
+  width: min(100%, 640px);
+  max-width: 100%;
   aspect-ratio: 16 / 9;
-  max-height: 100%;
+  max-height: min(40dvh, 360px);
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 14px;
   border: 1px solid var(--pg-line);
   background: #05060a;
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.04);
@@ -737,7 +803,7 @@
   position: absolute;
   left: 18px;
   right: 18px;
-  bottom: 70px;
+  bottom: 60px;
   height: 26px;
   display: flex;
   align-items: center;
@@ -780,16 +846,16 @@
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 14px 18px;
+  padding: 10px 14px;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.78) 60%);
 }
 
 .dreamy-studio-play {
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
@@ -850,8 +916,8 @@
 }
 
 .dreamy-studio-control-icon {
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   border-radius: 9px;
 }
 
@@ -875,8 +941,8 @@
 .dreamy-studio-timeline-head {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 24px 12px;
+  gap: 10px;
+  padding: 12px 18px 10px;
 }
 
 .dreamy-studio-timeline-title {
@@ -955,10 +1021,11 @@
   font-size: 13px;
   line-height: 16px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .dreamy-studio-timeline-body {
-  padding: 0 24px 8px;
+  padding: 0 18px 6px;
 }
 
 .dreamy-studio-ruler {
@@ -974,15 +1041,17 @@
 
 .dreamy-studio-tracks {
   display: flex;
-  gap: 8px;
+  gap: 7px;
   align-items: stretch;
+  overflow-x: auto;
+  padding-bottom: 2px;
 }
 
 .dreamy-studio-clip {
   position: relative;
   flex: 1;
-  height: 86px;
-  min-width: 120px;
+  height: 68px;
+  min-width: 86px;
   overflow: hidden;
   border-radius: 10px;
   border: 1px solid var(--pg-line);
@@ -1047,7 +1116,7 @@
 }
 
 .dreamy-studio-gap {
-  width: 22px;
+  width: 18px;
   flex: none;
   align-self: center;
   display: flex;
@@ -1056,8 +1125,8 @@
 }
 
 .dreamy-studio-gap button {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.06);
   color: var(--pg-ink-3);
@@ -1067,7 +1136,7 @@
 }
 
 .dreamy-studio-hint {
-  padding: 8px 24px 0;
+  padding: 6px 18px 0;
   color: var(--pg-ink-4);
   font-size: 11px;
   line-height: 15px;
@@ -1077,9 +1146,9 @@
 .dreamy-studio-dock {
   display: flex;
   align-items: center;
-  gap: 22px;
-  padding: 14px 24px 18px;
-  margin-top: 4px;
+  gap: 12px;
+  padding: 10px 18px 14px;
+  margin-top: 2px;
   border-top: 1px solid var(--pg-line);
   background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.015));
 }
@@ -1104,8 +1173,8 @@
   align-items: baseline;
   gap: 5px;
   color: #fff;
-  font-size: 22px;
-  line-height: 26px;
+  font-size: 18px;
+  line-height: 22px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -1123,12 +1192,12 @@
 
 .dreamy-studio-cost-div {
   width: 1px;
-  height: 38px;
+  height: 32px;
   background: var(--pg-line);
 }
 
 .dreamy-studio-cost-note {
-  display: inline-flex;
+  display: none;
   align-items: center;
   gap: 7px;
   color: var(--pg-ink-3);
@@ -1141,15 +1210,16 @@
 .dreamy-studio-start {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  height: 56px;
-  padding: 0 36px;
-  border-radius: 14px;
+  gap: 8px;
+  height: 46px;
+  padding: 0 20px;
+  border-radius: 12px;
   background: linear-gradient(135deg, #ff4d7a 0%, var(--pg-blush) 45%, var(--pg-blush-2) 100%);
   color: #fff;
-  font-size: 17px;
-  line-height: 20px;
+  font-size: 15px;
+  line-height: 18px;
   font-weight: 700;
+  white-space: nowrap;
   box-shadow: 0 14px 44px rgba(236, 43, 101, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
@@ -1175,7 +1245,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 24px 14px;
+  padding: 0 18px 12px;
   color: var(--pg-ink-2);
   font-size: 12px;
 }
@@ -1186,43 +1256,146 @@
 }
 
 .dreamy-studio-dialog-backdrop {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 50;
+  z-index: 30;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(8px);
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(5px);
 }
 
 .dreamy-studio-dialog {
   position: relative;
   z-index: 1;
   display: flex;
-  width: min(1120px, 100%);
-  height: min(760px, 86dvh);
+  width: 100%;
+  height: 100%;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 16px;
-  border: 1px solid var(--pg-line-2);
-  background: #0f1016;
-  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
+  border-radius: 0;
+  border: 0;
+  border-right: 1px solid var(--pg-line-2);
+  background: #08090d;
+  box-shadow: 22px 0 58px rgba(0, 0, 0, 0.48);
+  animation: dreamyDrawerIn 180ms ease-out;
 }
 
-@media (max-width: 1080px) {
-  .dreamy-studio-grid {
-    grid-template-columns: 360px minmax(0, 1fr);
+.dreamy-studio-drawer-list {
+  display: grid;
+  gap: 8px;
+}
+
+.dreamy-studio-drawer-bot {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 11px;
+  align-items: center;
+  padding: 9px;
+  border-radius: 12px;
+  border: 1px solid var(--pg-line);
+  background: rgba(255, 255, 255, 0.035);
+  text-align: left;
+  transition: border-color 150ms, background 150ms, box-shadow 150ms;
+}
+
+.dreamy-studio-drawer-bot:hover {
+  border-color: var(--pg-line-3);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.dreamy-studio-drawer-bot.is-on {
+  border-color: var(--pg-blush);
+  background: var(--pg-blush-tint-soft);
+  box-shadow: inset 0 0 0 1px var(--pg-blush);
+}
+
+.dreamy-studio-drawer-thumb {
+  width: 58px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 9px;
+  border: 1px solid var(--pg-line);
+  background:
+    radial-gradient(60% 90% at 30% 60%, rgba(236, 43, 101, 0.55), transparent 60%),
+    #170a14;
+}
+
+.dreamy-studio-drawer-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dreamy-studio-drawer-main {
+  display: block;
+  min-width: 0;
+}
+
+.dreamy-studio-drawer-title {
+  display: block;
+  overflow: hidden;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dreamy-studio-drawer-desc {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--pg-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dreamy-studio-drawer-status {
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid var(--pg-line-2);
+  padding: 0 9px;
+  color: var(--pg-ink-3);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dreamy-studio-drawer-status.is-ready {
+  border-color: rgba(20, 184, 119, 0.4);
+  color: #18c782;
+  background: rgba(20, 184, 119, 0.1);
+}
+
+@keyframes dreamyDrawerIn {
+  from {
+    opacity: 0.72;
+    transform: translateX(-18px);
   }
 
-  .dreamy-studio-cost-note,
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 1200px) {
   .dreamy-studio-zoom {
     display: none;
   }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1023px) {
   .dreamy-studio-root {
     height: auto;
     min-height: 100dvh;
@@ -1254,7 +1427,7 @@
   }
 
   .dreamy-studio-chat {
-    min-height: 520px;
+    min-height: 560px;
   }
 
   .dreamy-studio-preview {
@@ -1267,5 +1440,22 @@
 
   .dreamy-studio-dock {
     flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 860px) {
+  .dreamy-studio-bar {
+    padding: 0 12px;
+    gap: 10px;
+  }
+
+  .dreamy-studio-project,
+  .dreamy-studio-save,
+  .dreamy-studio-share {
+    display: none;
+  }
+
+  .dreamy-studio-chat {
+    min-height: 520px;
   }
 }

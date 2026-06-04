@@ -1,0 +1,24 @@
+{
+  "problemId": 183,
+  "title": "Add MyShell Studio orchestrator schema snapshot smoke",
+  "artifactType": "repo-patch",
+  "publicSafe": true,
+  "liveServiceCalls": false,
+  "secretAccess": false,
+  "primaryCommand": "python scripts/studio_schema_snapshot_smoke.py --fixture tests/fixtures/studio-schema-snapshot/snapshots.json --json reports/studio-schema-snapshot.json",
+  "expectedOutput": "Studio schema snapshot smoke: 4 fixtures checked, 0 unexpected failures, 0 unexpected passes",
+  "fixtures": [
+    "tests/fixtures/studio-schema-snapshot/snapshots.json"
+  ],
+  "report": "reports/studio-schema-snapshot.json",
+  "implementation": [
+    "scripts/studio_schema_snapshot_smoke.py",
+    "README.md"
+  ],
+  "coverage": [
+    "representative project create payload",
+    "representative project list response",
+    "representative /api/studio/run event stream",
+    "negative fixture that proves missing required fields fail"
+  ]
+}

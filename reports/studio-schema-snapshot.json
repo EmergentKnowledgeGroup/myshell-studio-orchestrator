@@ -1,0 +1,105 @@
+{
+  "schemaSmoke": "myshell-studio-orchestrator",
+  "checkedAt": "2026-06-04T12:56:39Z",
+  "fixture": "tests/fixtures/studio-schema-snapshot/snapshots.json",
+  "summary": {
+    "total": 4,
+    "passed": 3,
+    "expectedFailures": 1,
+    "unexpectedFailures": 0,
+    "unexpectedPasses": 0,
+    "ok": true
+  },
+  "cases": [
+    {
+      "name": "create-project-payload",
+      "kind": "project.create",
+      "expect": "pass",
+      "status": "pass",
+      "errors": [],
+      "checkedPaths": [
+        "projectId",
+        "segments[].evidence",
+        "jobs[].evidence",
+        "graph"
+      ],
+      "passedSchema": true
+    },
+    {
+      "name": "list-projects-response",
+      "kind": "project.list",
+      "expect": "pass",
+      "status": "pass",
+      "errors": [],
+      "checkedPaths": [
+        "projects",
+        "count",
+        "projects[].jobs"
+      ],
+      "passedSchema": true
+    },
+    {
+      "name": "run-stream-response-events",
+      "kind": "studio.run",
+      "expect": "pass",
+      "status": "pass",
+      "errors": [],
+      "checkedPaths": [
+        "events[meta]",
+        "events[route]",
+        "events[execution_request]",
+        "events[project]",
+        "events[done]"
+      ],
+      "passedSchema": true
+    },
+    {
+      "name": "invalid-run-missing-required-fields",
+      "kind": "studio.run",
+      "expect": "fail",
+      "status": "expected_failure",
+      "errors": [
+        "missing event meta",
+        "missing event route",
+        "missing event project",
+        "missing event done",
+        "missing projectId",
+        "missing segmentId",
+        "missing jobId",
+        "missing executor",
+        "missing api",
+        "missing agentId",
+        "missing action",
+        "missing navigationPath",
+        "missing routeParams",
+        "missing missingRouteParams",
+        "missing bot",
+        "missing slug",
+        "missing name",
+        "missing type",
+        "missing agentId",
+        "missing navigationPath",
+        "missing jobId",
+        "missing segmentId",
+        "missing botSlug",
+        "missing prompt",
+        "missing action",
+        "missing page",
+        "missing routeParams",
+        "missing missingRouteParams",
+        "execution_request.evidence.accepted must be boolean",
+        "missing project",
+        "missing status",
+        "missing projectId",
+        "missing segmentId",
+        "missing jobId"
+      ],
+      "checkedPaths": [
+        "events[execution_request].jobId",
+        "events[project]",
+        "events[done]"
+      ],
+      "passedSchema": false
+    }
+  ]
+}

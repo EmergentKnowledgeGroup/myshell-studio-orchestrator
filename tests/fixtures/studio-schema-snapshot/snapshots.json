@@ -1,0 +1,332 @@
+{
+  "snapshots": [
+    {
+      "name": "create-project-payload",
+      "kind": "project.create",
+      "expect": "pass",
+      "checkedPaths": [
+        "projectId",
+        "segments[].evidence",
+        "jobs[].evidence",
+        "graph"
+      ],
+      "payload": {
+        "projectId": "studio_proj_fixture_001",
+        "title": "Fixture Studio Request",
+        "prompt": "Create a short neon robot reveal.",
+        "mode": "single",
+        "status": "queued",
+        "segments": [
+          {
+            "id": "seg_fixture_001",
+            "type": "image",
+            "url": "",
+            "posterUrl": "",
+            "prompt": "Create a short neon robot reveal.",
+            "botId": "seedream-multi-chart",
+            "articleId": "seedream-multi-chart",
+            "botSlug": "seedream-multi-chart",
+            "botName": "Seedream Multi Chart",
+            "action": "generate",
+            "parentSegmentId": null,
+            "status": "queued",
+            "taskId": "",
+            "jobId": "job_fixture_001",
+            "authStatus": "ready",
+            "evidence": {
+              "status": "queued",
+              "source": "studio-fixture",
+              "accepted": false,
+              "message": "Fixture-only queued segment."
+            },
+            "createdAt": "2026-06-04T12:00:00Z",
+            "updatedAt": "2026-06-04T12:00:00Z"
+          }
+        ],
+        "jobs": [
+          {
+            "jobId": "job_fixture_001",
+            "projectId": "studio_proj_fixture_001",
+            "segmentId": "seg_fixture_001",
+            "pageId": "dreamy-miniapp",
+            "agentId": "dreamy-miniapp-agent",
+            "status": "queued",
+            "prompt": "Create a short neon robot reveal.",
+            "botId": "seedream-multi-chart",
+            "articleId": "seedream-multi-chart",
+            "botSlug": "seedream-multi-chart",
+            "botName": "Seedream Multi Chart",
+            "botType": "text-to-image",
+            "action": "generate",
+            "authStatus": "ready",
+            "evidence": {
+              "status": "queued",
+              "source": "studio-fixture",
+              "accepted": false,
+              "message": "Fixture-only queued job."
+            },
+            "createdAt": "2026-06-04T12:00:00Z",
+            "updatedAt": "2026-06-04T12:00:00Z"
+          }
+        ],
+        "graph": {
+          "nodes": [
+            {
+              "id": "seg_fixture_001",
+              "type": "segment",
+              "status": "queued"
+            }
+          ],
+          "edges": []
+        },
+        "timelineExports": [],
+        "createdAt": "2026-06-04T12:00:00Z",
+        "updatedAt": "2026-06-04T12:00:00Z"
+      }
+    },
+    {
+      "name": "list-projects-response",
+      "kind": "project.list",
+      "expect": "pass",
+      "checkedPaths": [
+        "projects",
+        "count",
+        "projects[].jobs"
+      ],
+      "payload": {
+        "projects": [
+          {
+            "projectId": "studio_proj_fixture_001",
+            "title": "Fixture Studio Request",
+            "prompt": "Create a short neon robot reveal.",
+            "mode": "single",
+            "status": "queued",
+            "segments": [
+              {
+                "id": "seg_fixture_001",
+                "type": "image",
+                "url": "",
+                "posterUrl": "",
+                "prompt": "Create a short neon robot reveal.",
+                "botId": "seedream-multi-chart",
+                "articleId": "seedream-multi-chart",
+                "botSlug": "seedream-multi-chart",
+                "botName": "Seedream Multi Chart",
+                "action": "generate",
+                "parentSegmentId": null,
+                "status": "queued",
+                "taskId": "",
+                "jobId": "job_fixture_001",
+                "authStatus": "ready",
+                "evidence": {
+                  "status": "queued",
+                  "source": "studio-fixture",
+                  "accepted": false
+                },
+                "createdAt": "2026-06-04T12:00:00Z",
+                "updatedAt": "2026-06-04T12:00:00Z"
+              }
+            ],
+            "jobs": [
+              {
+                "jobId": "job_fixture_001",
+                "projectId": "studio_proj_fixture_001",
+                "segmentId": "seg_fixture_001",
+                "pageId": "dreamy-miniapp",
+                "agentId": "dreamy-miniapp-agent",
+                "status": "queued",
+                "prompt": "Create a short neon robot reveal.",
+                "botSlug": "seedream-multi-chart",
+                "botName": "Seedream Multi Chart",
+                "botType": "text-to-image",
+                "evidence": {
+                  "status": "queued",
+                  "source": "studio-fixture",
+                  "accepted": false
+                },
+                "createdAt": "2026-06-04T12:00:00Z",
+                "updatedAt": "2026-06-04T12:00:00Z"
+              }
+            ],
+            "graph": {
+              "nodes": [],
+              "edges": []
+            },
+            "createdAt": "2026-06-04T12:00:00Z",
+            "updatedAt": "2026-06-04T12:00:00Z"
+          }
+        ],
+        "count": 1
+      }
+    },
+    {
+      "name": "run-stream-response-events",
+      "kind": "studio.run",
+      "expect": "pass",
+      "checkedPaths": [
+        "events[meta]",
+        "events[route]",
+        "events[execution_request]",
+        "events[project]",
+        "events[done]"
+      ],
+      "payload": {
+        "events": [
+          {
+            "event": "meta",
+            "data": {
+              "projectId": "studio_proj_fixture_001",
+              "segmentId": "seg_fixture_001",
+              "jobId": "job_fixture_001"
+            }
+          },
+          {
+            "event": "route",
+            "data": {
+              "executor": "client",
+              "api": "dreamy-miniapp",
+              "agentId": "dreamy-miniapp-agent",
+              "action": "generate",
+              "navigationPath": "/dreamy?bot=seedream-multi-chart",
+              "routeParams": [],
+              "missingRouteParams": [],
+              "bot": {
+                "slug": "seedream-multi-chart",
+                "name": "Seedream Multi Chart",
+                "type": "text-to-image",
+                "articleId": "seedream-multi-chart"
+              }
+            }
+          },
+          {
+            "event": "execution_request",
+            "data": {
+              "executor": "client",
+              "api": "dreamy-miniapp",
+              "page": {
+                "id": "dreamy-miniapp",
+                "name": "Dreamy",
+                "executor": "client"
+              },
+              "agentId": "dreamy-miniapp-agent",
+              "navigationPath": "/dreamy?bot=seedream-multi-chart",
+              "routeParams": [],
+              "missingRouteParams": [],
+              "jobId": "job_fixture_001",
+              "segmentId": "seg_fixture_001",
+              "botId": "seedream-multi-chart",
+              "articleId": "seedream-multi-chart",
+              "botSlug": "seedream-multi-chart",
+              "botName": "Seedream Multi Chart",
+              "botType": "text-to-image",
+              "prompt": "Create a short neon robot reveal.",
+              "action": "generate",
+              "sourceSegment": null,
+              "evidence": {
+                "status": "queued",
+                "source": "studio-fixture",
+                "accepted": false,
+                "message": "Fixture-only execution request."
+              }
+            }
+          },
+          {
+            "event": "project",
+            "data": {
+              "project": {
+                "projectId": "studio_proj_fixture_001",
+                "title": "Fixture Studio Request",
+                "prompt": "Create a short neon robot reveal.",
+                "mode": "single",
+                "status": "queued",
+                "segments": [
+                  {
+                    "id": "seg_fixture_001",
+                    "type": "image",
+                    "url": "",
+                    "posterUrl": "",
+                    "prompt": "Create a short neon robot reveal.",
+                    "botId": "seedream-multi-chart",
+                    "articleId": "seedream-multi-chart",
+                    "botSlug": "seedream-multi-chart",
+                    "botName": "Seedream Multi Chart",
+                    "action": "generate",
+                    "parentSegmentId": null,
+                    "status": "queued",
+                    "taskId": "",
+                    "jobId": "job_fixture_001",
+                    "authStatus": "ready",
+                    "evidence": {
+                      "status": "queued",
+                      "source": "studio-fixture",
+                      "accepted": false
+                    },
+                    "createdAt": "2026-06-04T12:00:00Z",
+                    "updatedAt": "2026-06-04T12:00:00Z"
+                  }
+                ],
+                "jobs": [
+                  {
+                    "jobId": "job_fixture_001",
+                    "projectId": "studio_proj_fixture_001",
+                    "segmentId": "seg_fixture_001",
+                    "pageId": "dreamy-miniapp",
+                    "agentId": "dreamy-miniapp-agent",
+                    "status": "queued",
+                    "prompt": "Create a short neon robot reveal.",
+                    "evidence": {
+                      "status": "queued",
+                      "source": "studio-fixture",
+                      "accepted": false
+                    },
+                    "createdAt": "2026-06-04T12:00:00Z",
+                    "updatedAt": "2026-06-04T12:00:00Z"
+                  }
+                ],
+                "graph": {
+                  "nodes": [],
+                  "edges": []
+                },
+                "createdAt": "2026-06-04T12:00:00Z",
+                "updatedAt": "2026-06-04T12:00:00Z"
+              }
+            }
+          },
+          {
+            "event": "done",
+            "data": {
+              "status": "queued",
+              "projectId": "studio_proj_fixture_001",
+              "segmentId": "seg_fixture_001",
+              "jobId": "job_fixture_001"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-run-missing-required-fields",
+      "kind": "studio.run",
+      "expect": "fail",
+      "checkedPaths": [
+        "events[execution_request].jobId",
+        "events[project]",
+        "events[done]"
+      ],
+      "payload": {
+        "events": [
+          {
+            "event": "execution_request",
+            "data": {
+              "executor": "client",
+              "api": "dreamy-miniapp",
+              "evidence": {
+                "accepted": "not-a-boolean"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

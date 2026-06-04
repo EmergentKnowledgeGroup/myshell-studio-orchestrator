@@ -189,6 +189,26 @@ cd orchestrator
 python -m unittest discover -s backend/tests -v
 ```
 
+Offline Studio schema snapshot smoke:
+
+```bash
+python scripts/studio_schema_snapshot_smoke.py \
+  --fixture tests/fixtures/studio-schema-snapshot/snapshots.json \
+  --json reports/studio-schema-snapshot.json
+```
+
+Expected output:
+
+```text
+Studio schema snapshot smoke: 4 fixtures checked, 0 unexpected failures, 0 unexpected passes
+```
+
+This smoke is fixture-backed and public-safe. It validates representative Studio
+create, list, and `/api/studio/run` request/response shapes, verifies that a
+negative fixture fails for missing required fields, and writes the compact JSON
+report to `reports/studio-schema-snapshot.json`. It does not start Chrome, read
+cookies, call MyShell, or touch any live service.
+
 Running backend smoke after the service starts:
 
 ```bash

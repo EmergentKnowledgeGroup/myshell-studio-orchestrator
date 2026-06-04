@@ -363,7 +363,6 @@ const VERIFIED_WORKSHOP_SEGMENTS: StudioSegment[] = [
     updatedAt: '2026-06-03T09:23:00Z',
   },
 ];
-const LOCAL_POSTERS = [exampleGood, exampleMultiple];
 const DEFAULT_STUDIO_AGENT_ID = 'dreamy-miniapp-executor';
 const TRANSIENT_STUDIO_STATUSES = new Set(['queued', 'running']);
 const DREAMY_STARTER_PRESETS: StudioStarterPreset[] = [
@@ -1063,14 +1062,14 @@ function getSegmentMedia(segment?: StudioSegment | null): string {
   return resolveStudioDisplayAssetUrl(segment.type === 'video' ? segment.posterUrl || segment.url : segment.url || segment.posterUrl);
 }
 
-const FAILED_DISPLAY_SEGMENT_STATUSES = new Set(['error', 'auth_missing', 'timeout', 'cancelled']);
+const HIDDEN_DISPLAY_SEGMENT_STATUSES = new Set(['queued', 'running', 'error', 'auth_missing', 'timeout', 'cancelled']);
 
-function isFailedDisplaySegment(segment?: StudioSegment | null): boolean {
-  return Boolean(segment?.status && FAILED_DISPLAY_SEGMENT_STATUSES.has(segment.status));
+function isHiddenDisplaySegment(segment?: StudioSegment | null): boolean {
+  return Boolean(segment?.status && HIDDEN_DISPLAY_SEGMENT_STATUSES.has(segment.status));
 }
 
 function getTimelineDisplaySegments(segments: StudioSegment[] = []): StudioSegment[] {
-  return segments.filter((segment) => !isFailedDisplaySegment(segment));
+  return segments.filter((segment) => !isHiddenDisplaySegment(segment));
 }
 
 function fallbackVisualForDreamyBot(botSlug?: string, botName?: string): string {
@@ -1364,57 +1363,6 @@ function buildCanvasGraph(
   }
 
   return { nodes, connections };
-}
-
-function createLocalProject(
-  mode: StudioMode,
-  message: string,
-  action: StudioAction,
-  parent?: StudioSegment,
-  existing?: StudioProject | null,
-): StudioProject {
-  const projectId = existing?.projectId || makeId('local_project');
-  const conversationId = existing?.conversationId || makeId('conversation');
-  const segment: StudioSegment = {
-    id: makeId('segment'),
-    type: action === 'extend' ? 'video' : 'image',
-    url: '',
-    posterUrl: LOCAL_POSTERS[Math.floor(Math.random() * LOCAL_POSTERS.length)],
-    prompt: message,
-    botSlug: action === 'extend' ? DREAMY_VIDEO_SLUG : DEFAULT_DREAMY_SLUG,
-    botName: action === 'extend' ? '3D Futa Porn' : '3D Anime Porn',
-    action,
-    parentSegmentId: parent?.id,
-    status: 'draft',
-    evidence: {
-      status: 'draft',
-      source: 'local-fallback',
-      accepted: false,
-      message: 'Local draft only; not accepted as delivery evidence.',
-      checkedAt: nowIso(),
-    },
-    createdAt: nowIso(),
-    updatedAt: nowIso(),
-  };
-  const fallbackAgentGraph: StudioAgentNode[] = [
-    { id: 'intent-router', label: 'Intent Router', status: 'done', detail: 'Local route fallback' },
-    { id: 'asset-planner', label: 'Asset Planner', status: parent ? 'done' : 'queued', detail: parent?.botName || 'Prompt only' },
-    { id: 'dreamy-executor', label: 'Dreamy Executor', status: 'queued', detail: 'Waiting for Studio backend' },
-    { id: 'timeline', label: 'Timeline', status: 'queued', detail: 'Draft segment added' },
-  ];
-  const agentGraph: StudioAgentNode[] = existing?.agentGraph?.length ? existing.agentGraph : fallbackAgentGraph;
-  return {
-    ...(existing || {}),
-    projectId,
-    conversationId,
-    mode,
-    messages: existing?.messages || [],
-    segments: [...(existing?.segments || []), segment],
-    selectedSegmentId: segment.id,
-    agentGraph,
-    jobs: existing?.jobs || [],
-    updatedAt: nowIso(),
-  };
 }
 
 function mergeStudioProjectState(current: StudioProject | null, incoming: StudioProject): StudioProject {
@@ -3242,17 +3190,19 @@ function DreamyPreviewTimelinePanels({
   const [playheadSeconds, setPlayheadSeconds] = useState(3.21);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [timelineNotice, setTimelineNotice] = useState('Drag to reorder · click a segment to edit or preview');
+  const runIsAwaitingMedia = activeRun.status !== 'idle' && activeRun.status !== 'done';
+  const previewSegment = runIsAwaitingMedia ? null : selectedSegment;
   const segments = getTimelineDisplaySegments(project?.segments || []);
-  const media = getSegmentMedia(selectedSegment);
+  const media = getSegmentMedia(previewSegment);
   const selectedStarterVisual = resolveStudioDisplayAssetUrl(selectedStarterPreset?.visualUrl);
-  const selectedSegmentFallback = fallbackVisualForDreamyBot(selectedSegment?.botSlug, selectedSegment?.botName);
+  const selectedSegmentFallback = fallbackVisualForDreamyBot(previewSegment?.botSlug, previewSegment?.botName);
   const starterMatchesSelectedSegment = Boolean(
-    selectedStarterPreset && selectedSegment && verifiedWorkshopBotMatches(selectedSegment, selectedStarterPreset),
+    selectedStarterPreset && previewSegment && verifiedWorkshopBotMatches(previewSegment, selectedStarterPreset),
   );
-  const showStarterPreview = Boolean(selectedStarterPreset && (!selectedSegment || !starterMatchesSelectedSegment));
+  const showStarterPreview = !runIsAwaitingMedia && Boolean(selectedStarterPreset && (!previewSegment || !starterMatchesSelectedSegment));
   const stageMedia = showStarterPreview ? selectedStarterVisual : media;
   const stageFallback = showStarterPreview ? selectedStarterVisual || presetCinematicGif : selectedSegmentFallback;
-  const selectedIndex = selectedSegment ? segments.findIndex((segment) => segment.id === selectedSegment.id) : -1;
+  const selectedIndex = previewSegment ? segments.findIndex((segment) => segment.id === previewSegment.id) : -1;
   const selectedNumber = selectedIndex >= 0 ? selectedIndex + 1 : Math.max(segments.length, 1);
   const totalSeconds = Math.max(segments.length * 5, 5);
   const latestTimelineExport = project?.timelineExports?.[0] || null;
@@ -3359,16 +3309,22 @@ function DreamyPreviewTimelinePanels({
             <div
               className="dreamy-studio-player-media"
               style={{
-                backgroundImage: stageMedia ? undefined : `url(${stageFallback})`,
+                backgroundImage: runIsAwaitingMedia || stageMedia ? undefined : `url(${stageFallback})`,
                 backgroundPosition: 'center',
                 backgroundRepeat: 'no-repeat',
                 backgroundSize: 'cover',
               }}
             >
-              {stageMedia ? (
+              {runIsAwaitingMedia ? (
+                <div data-testid="active-generation-placeholder" className="dreamy-studio-generating-stage">
+                  <Loader2 size={24} className="animate-spin" />
+                  <span>{activeRun.title}</span>
+                  <p>{activeRun.message}</p>
+                </div>
+              ) : stageMedia ? (
                 <img
                   src={stageMedia}
-                  alt={`${selectedStarterPreset?.title || selectedSegment?.botName || 'Dreamy'} preview`}
+                  alt={`${selectedStarterPreset?.title || previewSegment?.botName || 'Dreamy'} preview`}
                   onError={(event) => {
                     event.currentTarget.onerror = null;
                     event.currentTarget.src = stageFallback;
@@ -3378,9 +3334,13 @@ function DreamyPreviewTimelinePanels({
             </div>
             <span className="dreamy-studio-scene-tag">
               <span className="dreamy-studio-live-dot" />
-              {`${playing ? 'Playing' : 'Preview'} · Segment ${String(selectedNumber).padStart(2, '0')}`}
+              {runIsAwaitingMedia
+                ? `Generating · ${activeRun.botName || 'Dreamy bot'}`
+                : `${playing ? 'Playing' : 'Preview'} · Segment ${String(selectedNumber).padStart(2, '0')}`}
             </span>
-            <span className="dreamy-studio-scene-cap">{`${fitMode} · 1920x1080 · 24fps`}</span>
+            <span className="dreamy-studio-scene-cap">
+              {runIsAwaitingMedia ? 'Awaiting media · real bot call' : `${fitMode} · 1920x1080 · 24fps`}
+            </span>
 
             <div className="dreamy-studio-marker-track">
               <div className="dreamy-studio-marker-line" />
@@ -3393,6 +3353,7 @@ function DreamyPreviewTimelinePanels({
               <button
                 type="button"
                 className="dreamy-studio-play"
+                disabled={runIsAwaitingMedia}
                 onClick={() => setPlaying((value) => !value)}
                 aria-label={playing ? 'Pause preview' : 'Play preview'}
               >
@@ -3435,7 +3396,9 @@ function DreamyPreviewTimelinePanels({
       <section data-testid="timeline-workbench" className="dreamy-studio-timeline" aria-label="Timeline">
         <div className="dreamy-studio-timeline-head">
           <span className="dreamy-studio-timeline-title">Timeline</span>
-          <span className="dreamy-studio-total">{`Total 00:${String(totalSeconds).padStart(2, '0')}.00 · ${segments.length} segments`}</span>
+          <span className="dreamy-studio-total">
+            {runIsAwaitingMedia ? 'Waiting for real media' : `Total 00:${String(totalSeconds).padStart(2, '0')}.00 · ${segments.length} segments`}
+          </span>
           <span className="dreamy-studio-spacer" />
           <div className="dreamy-studio-tool">
             <button type="button" className="dreamy-studio-tool-button" aria-label="Undo" onClick={() => nudgeTimeline('undo')}>
@@ -3458,7 +3421,7 @@ function DreamyPreviewTimelinePanels({
           <button
             type="button"
             data-testid="preview-append-next-segment"
-            disabled={submitting || (!selectedSegment && !selectedStarterPreset)}
+            disabled={runIsAwaitingMedia || submitting || (!selectedSegment && !selectedStarterPreset)}
             onClick={runAddSegment}
             className="dreamy-studio-add disabled:opacity-50"
           >
@@ -3468,57 +3431,68 @@ function DreamyPreviewTimelinePanels({
         </div>
 
         <div className="dreamy-studio-timeline-body">
-          <div className="dreamy-studio-ruler">
-            {timelineLabels.map((label) => <span key={label}>{label}</span>)}
-          </div>
-          <div className="dreamy-studio-tracks" style={timelineTrackStyle}>
-            {segments.map((segment, index) => {
-              const segmentMedia = getSegmentMedia(segment);
-              const segmentFallback = fallbackVisualForDreamyBot(segment.botSlug, segment.botName);
-              return (
-                <Fragment key={segment.id}>
-                  {index > 0 && (
-                    <span className="dreamy-studio-gap">
-                      <button type="button" aria-label="Insert segment" onClick={runAddSegment}>
-                        <Plus size={12} />
-                      </button>
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    data-testid="timeline-segment-card"
-                    onClick={() => onSelectSegment(segment.id)}
-                    className={`dreamy-studio-clip ${segment.id === selectedSegment?.id ? 'is-sel' : ''}`}
-                    style={{
-                      backgroundImage: segmentMedia ? undefined : `url(${segmentFallback})`,
-                      backgroundPosition: 'center',
-                      backgroundSize: 'cover',
-                    }}
-                  >
-                    {segmentMedia ? (
-                      <img
-                        src={segmentMedia}
-                        alt=""
-                        onError={(event) => {
-                          event.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    ) : null}
-                    <span className="dreamy-studio-clip-no">{index + 1}</span>
-                    <span className="dreamy-studio-clip-len">5.0s</span>
-                  </button>
-                </Fragment>
-              );
-            })}
-            {!segments.length && (
-              <div className="flex h-[86px] flex-1 items-center justify-center rounded-lg border border-dashed border-white/15 text-xs text-Cr-text-subtler-v2">
-                Start now to create segment 1
+          {runIsAwaitingMedia ? (
+            <div data-testid="timeline-awaiting-real-media" className="dreamy-studio-timeline-waiting">
+              <Loader2 size={18} className="animate-spin" />
+              <span>No segment result yet</span>
+              <p>The selected Dreamy bot is still running. The timeline will attach media only after the real bot result returns.</p>
+            </div>
+          ) : (
+            <>
+              <div className="dreamy-studio-ruler">
+                {timelineLabels.map((label) => <span key={label}>{label}</span>)}
               </div>
-            )}
-          </div>
-          <div className="dreamy-studio-hint">{timelineNotice}</div>
+              <div className="dreamy-studio-tracks" style={timelineTrackStyle}>
+                {segments.map((segment, index) => {
+                  const segmentMedia = getSegmentMedia(segment);
+                  const segmentFallback = fallbackVisualForDreamyBot(segment.botSlug, segment.botName);
+                  return (
+                    <Fragment key={segment.id}>
+                      {index > 0 && (
+                        <span className="dreamy-studio-gap">
+                          <button type="button" aria-label="Insert segment" onClick={runAddSegment}>
+                            <Plus size={12} />
+                          </button>
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="timeline-segment-card"
+                        onClick={() => onSelectSegment(segment.id)}
+                        className={`dreamy-studio-clip ${segment.id === selectedSegment?.id ? 'is-sel' : ''}`}
+                        style={{
+                          backgroundImage: segmentMedia ? undefined : `url(${segmentFallback})`,
+                          backgroundPosition: 'center',
+                          backgroundSize: 'cover',
+                        }}
+                      >
+                        {segmentMedia ? (
+                          <img
+                            src={segmentMedia}
+                            alt=""
+                            onError={(event) => {
+                              event.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        ) : null}
+                        <span className="dreamy-studio-clip-no">{index + 1}</span>
+                        <span className="dreamy-studio-clip-len">5.0s</span>
+                      </button>
+                    </Fragment>
+                  );
+                })}
+                {!segments.length && (
+                  <div className="flex h-[86px] flex-1 items-center justify-center rounded-lg border border-dashed border-white/15 text-xs text-Cr-text-subtler-v2">
+                    Start now to create segment 1
+                  </div>
+                )}
+              </div>
+              <div className="dreamy-studio-hint">{timelineNotice}</div>
+            </>
+          )}
         </div>
 
+        {!runIsAwaitingMedia && (
         <div className="dreamy-studio-dock">
           <div className="dreamy-studio-cost">
             <span className="dreamy-studio-cost-label">Preview render</span>
@@ -3556,8 +3530,9 @@ function DreamyPreviewTimelinePanels({
             </span>
           </button>
         </div>
+        )}
 
-        {latestTimelineExport && (
+        {!runIsAwaitingMedia && latestTimelineExport && (
           <div data-testid="timeline-export-output-card" className="dreamy-studio-export-output">
             <Pill tone={latestTimelineExport.status === 'ready' ? 'success' : statusPillTone(latestTimelineExport.status)}>
               {latestTimelineExport.status}
@@ -7499,7 +7474,7 @@ export default function Dreamy() {
         });
         mergeProject(update.project);
         updateAssistant(assistantId, {
-          pending: false,
+          pending: isTransientStudioStatus(status),
           segmentId: request.segmentId,
           jobId: request.jobId,
           status,
@@ -7988,10 +7963,11 @@ export default function Dreamy() {
               setProject((prev) => {
                 if (!prev) return prev;
                 const exists = prev.segments.some((segment) => segment.id === executionEvent.segment.id);
+                const shouldSelectSegment = !isHiddenDisplaySegment(executionEvent.segment);
                 return {
                   ...prev,
                   agentGraph: executionEvent.agentGraph || prev.agentGraph,
-                  selectedSegmentId: executionEvent.segmentId,
+                  selectedSegmentId: shouldSelectSegment ? executionEvent.segmentId : prev.selectedSegmentId,
                   segments: exists ? prev.segments : [...prev.segments, executionEvent.segment],
                 };
               });
@@ -8058,16 +8034,26 @@ export default function Dreamy() {
                   }));
                 }
               } else {
+                const authMissing = executionEvent.authStatus?.status === 'auth_missing';
                 updateAssistant(assistantId, {
-                  pending: false,
+                  pending: !authMissing,
                   segmentId: executionEvent.segmentId,
-                  status: executionEvent.authStatus?.status === 'auth_missing' ? 'auth_missing' : 'running',
+                  status: authMissing ? 'auth_missing' : 'running',
                   content:
-                    executionEvent.authStatus?.status === 'auth_missing'
+                    authMissing
                       ? 'MyShell Art needs browser cookies before it can run.'
                       : `Server adapter queued ${executionEvent.botName}.`,
-                  error: executionEvent.authStatus?.status === 'auth_missing' ? executionEvent.authStatus.message : undefined,
+                  error: authMissing ? executionEvent.authStatus?.message : undefined,
                 });
+                if (authMissing) {
+                  setActiveRunPanel((current) => current.id === runId ? {
+                    ...current,
+                    status: 'auth_missing',
+                    message: executionEvent.authStatus?.message || 'Auth is missing for this bot.',
+                    progress: 100,
+                  } : current);
+                  setRightPanelMode('result');
+                }
               }
               return;
             }
@@ -8098,13 +8084,32 @@ export default function Dreamy() {
               return;
             }
             if (rawEventName === 'project' && 'project' in event) {
-              mergeProject(event.project);
-              setRightPanelMode('result');
+              const incomingSelected = event.project.segments.find((segment) => segment.id === event.project.selectedSegmentId);
+              const selectedIsHidden = isHiddenDisplaySegment(incomingSelected);
+              mergeProject(selectedIsHidden ? {
+                ...event.project,
+                selectedSegmentId: project?.selectedSegmentId || null,
+              } : event.project);
+              if (!selectedIsHidden) setRightPanelMode('result');
               return;
             }
             if (rawEventName === 'done' && 'status' in event) {
               const doneEvent = event as Extract<StudioRunEvent, { status: string }>;
               const finalStatus = doneEvent.status as StudioStatus;
+              if (isTransientStudioStatus(finalStatus)) {
+                setActiveRunPanel((current) => current.id === runId ? {
+                  ...current,
+                  status: isTransientStudioStatus(current.status) ? finalStatus : current.status,
+                  jobId: doneEvent.jobId || current.jobId,
+                  segmentId: doneEvent.segmentId || current.segmentId,
+                  message: isTransientStudioStatus(current.status)
+                    ? `Waiting for ${targetBotName || 'Dreamy'} media result...`
+                    : current.message,
+                  progress: isTransientStudioStatus(current.status) ? Math.max(current.progress, 62) : current.progress,
+                } : current);
+                setRightPanelMode('progress');
+                return;
+              }
               const isDone = finalStatus === 'done';
               updateAssistant(assistantId, {
                 pending: false,
@@ -8147,19 +8152,15 @@ export default function Dreamy() {
             progress: 100,
           } : current);
         } else {
-          const fallback = createLocalProject(targetMode, runPrompt, action, sourceSegment || undefined, project);
-          mergeProject(fallback);
           updateAssistant(assistantId, {
             pending: false,
-            segmentId: fallback.selectedSegmentId || undefined,
             status: 'error',
-            content: 'Local draft segment added.',
+            content: 'Dreamy run could not complete.',
             error: error instanceof Error ? error.message : String(error),
           });
           setActiveRunPanel((current) => current.id === runId ? {
             ...current,
             status: 'error',
-            segmentId: fallback.selectedSegmentId || current.segmentId,
             message: error instanceof Error ? error.message : String(error),
             progress: 100,
           } : current);
